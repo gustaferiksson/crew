@@ -212,7 +212,7 @@ jobs:
           plugin=$(sed -nE 's/^version: *(.*)$/\1/p' server/crew-push/plugin.yaml)
           cp dist/Crew.ipa "dist/Crew-$version.ipa"
           git archive --format=tar.gz --prefix=crew-push/ -o "dist/crew-push-$plugin.tar.gz" HEAD:server/crew-push
-          gh release upload "$GITHUB_REF_NAME" "dist/Crew-$version.ipa" dist/manifest.plist "dist/crew-push-$plugin.tar.gz"
+          gh release upload --clobber "$GITHUB_REF_NAME" "dist/Crew-$version.ipa" dist/manifest.plist "dist/crew-push-$plugin.tar.gz"
 
       - name: Stage the install page
         run: |

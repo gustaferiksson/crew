@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-device=$(xcrun simctl create "crew-ui-$$" "${IOS_SIMULATOR:-iPhone 18 Pro}" com.apple.CoreSimulator.SimRuntime.iOS-27-0)
+device=$(xcrun simctl create "crew-ui-$$" "${IOS_SIMULATOR:-iPhone 18 Pro}")
 trap 'xcrun simctl shutdown "$device" >/dev/null 2>&1 || true; xcrun simctl delete "$device"' EXIT
 
 echo "▸ Building for testing…"

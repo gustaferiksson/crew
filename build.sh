@@ -20,7 +20,7 @@ if [[ -n "${DEVELOPMENT_TEAM:-}" && "${CREW_PUSH:-}" == 1 ]]; then
 fi
 
 if xcrun simctl list runtimes | grep -q 'iOS 27'; then
-  IOS_DESTINATION="platform=iOS Simulator,OS=27.0,name=${IOS_SIMULATOR:-iPhone 18 Pro}"
+  IOS_DESTINATION="platform=iOS Simulator,OS=latest,name=${IOS_SIMULATOR:-iPhone 18 Pro}"
 else
   IOS_DESTINATION="generic/platform=iOS Simulator"
 fi

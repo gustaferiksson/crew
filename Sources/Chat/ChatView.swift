@@ -108,6 +108,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
     let draft: Draft
     let tray: AttachmentTray
     @State private var position = ScrollPosition(idType: Turn.ID.self)
+    @State private var sentPrompt: String?
     #if os(iOS)
     @State private var barRoom = CGFloat.infinity
     #else
@@ -182,6 +183,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
 
     private var composer: some View {
         Composer(botName: botName, phase: composerPhase, draft: draft, isFocused: $isComposerFocused, tray: tray, mentionable: mentionable, slashCommands: slashCommands, features: features, completePath: actions.completePath, dictation: presentation.dictation, transcribe: actions.transcribe) { mode in
+            sentPrompt = position.viewID.map { AnyHashable($0) == AnyHashable(transcriptEnd) } == true ? nil : draft.text
             position.scrollTo(id: transcriptEnd, anchor: .bottom)
             Speaker.shared.stop()
             actions.send(draft.text, tray.take(), mentionedBots(in: draft.text, among: mentionable), mode)
@@ -194,6 +196,13 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
 
     private var lastTurnState: [String]? {
         transcript.turns.last { $0.pending == nil }.map { [$0.id, $0.status.rawValue] }
+    }
+
+    private func scrollToSentRow(_ old: String?, _ id: String?) {
+        guard let id, let sentPrompt, transcript.turns.last?.prompt?.text == sentPrompt else { return }
+
+        self.sentPrompt = nil
+        position.scrollTo(id: id, anchor: .bottom)
     }
 
     private func readFinishedReply() {
@@ -438,6 +447,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         }
         .navigationTitle(title ?? botName)
         .onAppear { isOnScreen = true }
+        .onChange(of: transcript.rows.last?.id, scrollToSentRow)
         .onChange(of: lastTurnState, readFinishedReply)
         .onDisappear {
             isOnScreen = false

@@ -6,11 +6,7 @@ final class ChatTranscriptSendUITests: TranscriptUITestCase {
         focusComposer(app)
         scrollUp(app)
         app.buttons["Send"].tap()
-        let options = XCTExpectedFailure.Options()
-        options.isStrict = false
-        XCTExpectFailure("A send from far up can still leave the transcript blank on iOS 27, LazyVStack estimates (#162)", options: options) {
-            assertRightAboveTheComposer(NSPredicate(format: "label == %@", "On it."), in: app, "sent")
-        }
+        assertRightAboveTheComposer(NSPredicate(format: "label == %@", "On it."), in: app, "sent")
     }
 
     @MainActor func testSendingAtTheEndWithTheKeyboardUpKeepsTheTurnAboveTheComposer() {

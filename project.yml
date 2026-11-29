@@ -94,8 +94,6 @@ targets:
           OTHER_CODE_SIGN_FLAGS[sdk=macosx*]: --timestamp
           CODE_SIGN_IDENTITY[sdk=iphoneos*]: Apple Distribution
           PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]: Crew Ad Hoc
-          # Kept out of releases until the Crew Share Ad Hoc profile exists (docs/flows/share-to-bot.md).
-          EXCLUDED_SOURCE_FILE_NAMES: CrewShare.appex
   CrewWidgets:
     type: app-extension
     platform: iOS
@@ -185,7 +183,11 @@ targets:
         SKIP_INSTALL: YES
       configs:
         Release:
-          CODE_SIGNING_ALLOWED: NO
+          CODE_SIGN_INJECT_BASE_ENTITLEMENTS: NO
+          DEVELOPMENT_TEAM: 82K3YC8HVF
+          CODE_SIGN_STYLE: Manual
+          CODE_SIGN_IDENTITY: Apple Distribution
+          PROVISIONING_PROFILE_SPECIFIER: Crew Share Ad Hoc
   CrewTests:
     type: bundle.unit-test
     platform: macOS

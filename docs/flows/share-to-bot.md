@@ -62,4 +62,4 @@ The message is the note, then each link or text, separated by blank lines. Image
 
 ## Release
 
-`dev.gustaf.crew.share` is a new bundle id, and Ad Hoc signing is manual per bundle id. Until its App ID and `Crew Share Ad Hoc` profile exist, the Release configuration leaves `CrewShare.appex` out of `Crew.app` (`EXCLUDED_SOURCE_FILE_NAMES` on the app, signing off on the appex), so tagged releases keep building and ship without the extension. Wiring it in then mirrors the widget's: Release signing in `project.yml`, `ExportOptions-AdHoc.plist`, `package.sh`, `release.yml`'s preflight and the `IOS_SHARE_ADHOC_PROFILE` secret.
+`dev.gustaf.crew.share` ships in Ad Hoc releases like the widget: Release signing in `project.yml` (profile `Crew Share Ad Hoc`), `ExportOptions-AdHoc.plist`, `package.sh` and `release.yml`'s preflight, all fed by the `IOS_SHARE_ADHOC_PROFILE` secret (base64 of `Crew_Share_Ad_Hoc.mobileprovision`).

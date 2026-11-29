@@ -16,6 +16,8 @@
 		<string>Crew Ad Hoc</string>
 		<key>dev.gustaf.crew.widgets</key>
 		<string>Crew Widgets Ad Hoc</string>
+		<key>dev.gustaf.crew.share</key>
+		<string>Crew Share Ad Hoc</string>
 	</dict>
 	<key>thinning</key>
 	<string>&lt;none&gt;</string>

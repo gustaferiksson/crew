@@ -286,9 +286,9 @@ extension ChatFixture {
               {"time":"Sun 14:30","title":"Fly home","symbol":"airplane.departure"}
             ]},
             {"id":"photos","component":"Gallery","style":"grid","items":[
-              {"url":"https://cdn.quickbutik.com/images/44586L/products/66ed2ff2aa0dc.jpeg","caption":"Reine"},
-              {"url":"https://cdn.quickbutik.com/images/44586L/products/6acf91759f0f8.jpeg","caption":"Hamnøy"},
-              {"url":"https://cdn.quickbutik.com/images/44586L/products/6acf2d7b70f58.jpeg","caption":"Haukland"}
+              {"url":"https://picsum.photos/id/1015/600/600.jpg","caption":"Reine"},
+              {"url":"https://picsum.photos/id/1018/600/600.jpg","caption":"Hamnøy"},
+              {"url":"https://picsum.photos/id/1039/600/600.jpg","caption":"Haukland"}
             ]},
             {"id":"go","component":"Directions","name":"Reinebringen trailhead","latitude":67.9327,"longitude":13.0884,"mode":"driving"},
             {"id":"save","component":"AddToCalendar","title":"Hike Reinebringen","start":"2026-12-05T10:00:00+01:00","end":"2026-12-05T13:00:00+01:00","location":"Reine, Lofoten"}

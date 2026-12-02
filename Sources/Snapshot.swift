@@ -59,6 +59,7 @@ enum Snapshot: String {
     case chatA2UITable = "chat-a2ui-table"
     case chatA2UITableExpanded = "chat-a2ui-table-expanded"
     case chatA2UIChart = "chat-a2ui-chart"
+    case chatA2UIComponents = "chat-a2ui-components"
     case chatA2UIMap = "chat-a2ui-map"
     case chatA2UICarousel = "chat-a2ui-carousel"
     case chatA2UICarouselStates = "chat-a2ui-carousel-states"

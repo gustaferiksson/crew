@@ -17,6 +17,7 @@ extension ChatFixture {
             turn("a5", "Compare the weekend flights to Bodø", nil, "Three direct options, Widerøe is the cheapest.\n\n```a2ui\n\(flightsBlock)\n```", 10),
             turn("a10", "Make a shopping list for the party drinks, with where each one is in the store", nil, "Here's the list, sorted by aisle.\n\n```a2ui\n\(partyListBlock)\n```", 8),
             turn("a4", "Compare the last 7 days of weather in Stockholm as a chart", nil, weatherReply, 5),
+            turn("a11", "Give me the highlights of a Lofoten weekend", nil, componentsReply, 4),
             turn("a7", "What are the best coffee spots on Södermalm? Show them on a map.", nil, coffeeReply, 3),
             turn("a6", "Book us a table at Lilla Ego on Friday", nil, "Fill in the details and I'll send the request.\n\n```a2ui\n\(skillExamples[2])\n```", 1),
             turn("a9", "Any other picks? Keep it short.", nil, "Two more, one without a photo.\n\n```a2ui\n\(carouselStatesBlock)\n```", 0.7),
@@ -264,6 +265,31 @@ extension ChatFixture {
             {"id":"ingredient","component":"CheckBox","label":{"path":"name"},"value":{"path":"done"}},
             {"id":"method-title","component":"Text","text":"Method","variant":"h4"},
             {"id":"method","component":"Steps","items":["Mix the flour, baking powder, sugar and salt in a bowl.","Whisk the milk, egg and cooled melted butter, then fold into the dry ingredients until just combined; a few lumps are fine.","Heat a lightly buttered pan over medium heat and pour in about ¼ cup of batter per pancake.","Flip when bubbles form and the edges look set, about 2 minutes, then cook 1–2 minutes more."]}
+          ]}}
+        ]
+        ```
+        """#
+
+    private static let componentsReply = #"""
+        Three days is enough for the main sights, and Saturday is the one to keep clear for the hike.
+
+        ```a2ui
+        [
+          {"version":"v0.9","createSurface":{"surfaceId":"lofoten-weekend","catalogId":"https://crew.gustaf.dev/catalogs/crew/v1.json"}},
+          {"version":"v0.9","updateComponents":{"surfaceId":"lofoten-weekend","components":[
+            {"id":"root","component":"Column","children":["header","numbers","days","photos"]},
+            {"id":"header","component":"Header","title":"Lofoten in three days","subtitle":"Fri to Sun","symbol":"airplane","tone":"info"},
+            {"id":"numbers","component":"Stat","items":[{"label":"Flights","value":"1 480 kr","delta":"-220 kr vs last week","tone":"success","symbol":"airplane"},{"label":"Driving","value":"186 km","symbol":"car"},{"label":"Daylight","value":"5 h 40 min","delta":"-12 min a day","tone":"warning","symbol":"sun.max"}]},
+            {"id":"days","component":"Timeline","items":[
+              {"time":"Fri 17:40","title":"Land in Leknes","detail":"Pick up the rental car","symbol":"airplane.arrival"},
+              {"time":"Sat 10:00","title":"Hike Reinebringen","detail":"1 h up, bring spikes","symbol":"figure.hiking","tone":"success","done":true},
+              {"time":"Sun 14:30","title":"Fly home","symbol":"airplane.departure"}
+            ]},
+            {"id":"photos","component":"Gallery","style":"grid","items":[
+              {"url":"https://cdn.quickbutik.com/images/44586L/products/66ed2ff2aa0dc.jpeg","caption":"Reine"},
+              {"url":"https://cdn.quickbutik.com/images/44586L/products/6acf91759f0f8.jpeg","caption":"Hamnøy"},
+              {"url":"https://cdn.quickbutik.com/images/44586L/products/6acf2d7b70f58.jpeg","caption":"Haukland"}
+            ]}
           ]}}
         ]
         ```

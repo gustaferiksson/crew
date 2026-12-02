@@ -54,6 +54,21 @@ let crewCatalogs: [Catalog<ComponentImplementation>] = {
             "region": {"type": "object", "required": ["latitude", "longitude"], "properties": {
               "latitude": {"type": "number"}, "longitude": {"type": "number"}, "span": {"type": "number"}}}
             """)) { CrewMap(node: $0) },
+        ComponentImplementation(name: "Stat", schema: crewSchema("Stat", required: ["items"], properties: """
+            "items": {"type": "array", "items": {"type": "object", "required": ["label", "value"], "properties": {
+              "label": {"type": "string"}, "value": {"type": "string"}, "delta": {"type": "string"},
+              "symbol": {"type": "string"}, "tone": \(toneSchema)}}}
+            """)) { CrewStat(node: $0) },
+        ComponentImplementation(name: "Gallery", schema: crewSchema("Gallery", required: ["items"], properties: """
+            "style": {"enum": ["grid", "strip"]},
+            "items": {"type": "array", "items": {"type": "object", "required": ["url"], "properties": {
+              "url": {"type": "string"}, "caption": {"type": "string"}, "link": {"type": "string"}}}}
+            """)) { CrewGallery(node: $0) },
+        ComponentImplementation(name: "Timeline", schema: crewSchema("Timeline", required: ["items"], properties: """
+            "items": {"type": "array", "items": {"type": "object", "required": ["time", "title"], "properties": {
+              "time": {"type": "string"}, "title": {"type": "string"}, "detail": {"type": "string"},
+              "symbol": {"type": "string"}, "tone": \(toneSchema), "done": {"type": "boolean"}}}}
+            """)) { CrewTimeline(node: $0) },
         ComponentImplementation(name: "Stepper", schema: crewSchema("Stepper", required: ["value"], properties: """
             "label": {"type": "string"}, "min": {"type": "number"}, "max": {"type": "number"},
             "value": {"$ref": "https://a2ui.org/schemas/v0_9_1/common.json#/$defs/DynamicNumber"}

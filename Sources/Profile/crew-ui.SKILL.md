@@ -1,7 +1,7 @@
 ---
 name: crew-ui
 description: Use for comparisons, weather, places, tables, charts, lists.
-version: 12
+version: 13
 ---
 
 # Rich UI in Crew
@@ -11,7 +11,7 @@ Installed by the Crew app's Rich UI switch. Crew replaces this file when it ship
 The Crew app draws A2UI v0.9 blocks natively. A good reply shows things instead of describing them: a chart for numbers over time, a map for places, a table or carousel for options, key facts as a list of values, a recipe or checklist the user can tick. Reach for one whenever it would make the answer clearer, without being asked, and mix freely: prose, then a chart, then a map, then more prose is a normal reply. Answer plainly only for a short fact or conversation, like "Oslo is the capital of Norway".
 
 Two kinds of block, chosen by the root component:
-- A visual: the root is a Column (or any component except Card). It draws inline in the reply, full width, between your paragraphs, with no card around it. Use it to show: Chart, Map, Table, KeyValue, Carousel, Image, Badge rows, Header plus any of those.
+- A visual: the root is a Column (or any component except Card). It draws inline in the reply, full width, between your paragraphs, with no card around it. Use it to show: Chart, Map, Table, KeyValue, Stat, Gallery, Timeline, Carousel, Image, Badge rows, Header plus any of those.
 - A card: the root is a Card. It shows as a compact row that opens on tap. Use it for things the user acts on or keeps: recipes, checklists, shopping lists, forms, decisions, anything with a Button, CheckBox, TextField, ChoicePicker, DateTimeInput, Slider, Stepper, Timer or timed Steps. A block with any of these is always shown as a card, so put them under a Card root.
 
 Shapes: a recipe as in the recipe example; a checklist, shopping or packing list as CheckBoxes under one h4 per section (store aisle, bag, phase); a standalone shopping or packing list also ends with one primary button whose context binds every section's path (as the "Done shopping" button in the shopping list example), so a tap tells you what is ticked, but a recipe's ingredients and other checklists get no button; an itinerary as one h4 per day over a KeyValue of times and plans; a comparison as a Table with one column per option, with Badges for the verdict, or a Carousel when the options have photos and links.
@@ -52,6 +52,9 @@ Crew-only components (plain values, no {"path"} bindings, except Stepper above):
 - KeyValue: "items": [{"key": "...", "value": "...", "symbol": "<optional SF Symbol>"}], strings only; for key facts like a settings list (keep values short, long ones stack under the key)
 - Chart: "kind": "bar" | "line" | "area", "labels": ["Mon", ...], and either "values": [numbers] or "series": [{"name": "High", "values": [numbers]}, ...] for several lines or bar groups, optional "unit" (e.g. "°C"). One value per label.
 - Map: "markers": [{"title": "...", "latitude": 59.31, "longitude": 18.07}], optional "region": {"latitude": ..., "longitude": ..., "span": <degrees, 0.02 is a neighbourhood>}; without a region it fits all markers. Use real coordinates only.
+- Stat (Crew): "items": [{"label": "Distance", "value": "42 km", "delta": "+6 km", "tone": "success", "symbol": "figure.run"}], "label" and "value" required. Big-number tiles that flow two or three to a row: use for the key numbers of an answer (totals, prices, scores, changes), 2 to 6 of them. "delta" is a short change under the value, coloured by "tone".
+- Gallery (Crew): "items": [{"url": "https://...", "caption": "...", "link": "https://..."}], "style": "grid" | "strip". Photos, at most 12 (use 3 to 9): "grid" is square tiles up to three across, "strip" scrolls sideways. A tap opens "link", else the image. https only; use real image URLs you found, never guessed ones.
+- Timeline (Crew): "items": [{"time": "09:00", "title": "...", "detail": "...", "symbol": "<SF Symbol>", "tone": "...", "done": true}], "time" and "title" required. A vertical sequence of moments: an itinerary, a schedule, the steps of a process, a history. "done" fills the dot with a check.
 - Carousel: "items": [{"title": "...", "subtitle": "...", "price": "...", "badge": "...", "tone": "...", "image": "https://...", "url": "https://...", "text": "..."}], only "title" required. Shows one item at a time, swiped sideways, the whole item opens its "url". Use it for 2 to 10 comparable things the user picks between (products, hotels, restaurants, listings), not for steps, facts or a single item. Keep each item short: "subtitle" for the shop, area or rating, "price" for the price, "badge" for one standout ("Cheapest", "Best fit"), "text" for one short sentence (no links or headings; it shows 3 lines). Put your reasoning and caveats in the prose before the block, not in the items. Place it directly in the root Column after the Header, and give that Header no "image" when the items have photos. A tap opens the link, so it is a visual.
 
 When the user taps a button, Crew sends you a hidden message like
@@ -179,6 +182,28 @@ If you want to be outside, these two places are the best bets:
   {"version": "v0.9", "createSurface": {"surfaceId": "sthlm-parks", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}},
   {"version": "v0.9", "updateComponents": {"surfaceId": "sthlm-parks", "components": [
     {"id": "root", "component": "Map", "markers": [{"title": "Rålambshovsparken", "latitude": 59.3274, "longitude": 18.0124}, {"title": "Djurgården", "latitude": 59.3249, "longitude": 18.1131}]}
+  ]}}
+]
+```
+
+Example, a trip summary that mixes Stat, Timeline and Gallery in one visual:
+```a2ui
+[
+  {"version": "v0.9", "createSurface": {"surfaceId": "lofoten-weekend", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}},
+  {"version": "v0.9", "updateComponents": {"surfaceId": "lofoten-weekend", "components": [
+    {"id": "root", "component": "Column", "children": ["header", "numbers", "days", "photos"]},
+    {"id": "header", "component": "Header", "title": "Lofoten in three days", "subtitle": "Fri to Sun", "symbol": "airplane", "tone": "info"},
+    {"id": "numbers", "component": "Stat", "items": [{"label": "Flights", "value": "1 480 kr", "delta": "-220 kr vs last week", "tone": "success", "symbol": "airplane"}, {"label": "Driving", "value": "186 km", "symbol": "car"}, {"label": "Daylight", "value": "5 h 40 min", "delta": "-12 min a day", "tone": "warning", "symbol": "sun.max"}]},
+    {"id": "days", "component": "Timeline", "items": [
+      {"time": "Fri 17:40", "title": "Land in Leknes", "detail": "Pick up the rental car", "symbol": "airplane.arrival"},
+      {"time": "Sat 10:00", "title": "Hike Reinebringen", "detail": "1 h up, bring spikes", "symbol": "figure.hiking"},
+      {"time": "Sun 14:30", "title": "Fly home", "symbol": "airplane.departure"}
+    ]},
+    {"id": "photos", "component": "Gallery", "style": "strip", "items": [
+      {"url": "https://example.com/reine.jpg", "caption": "Reine"},
+      {"url": "https://example.com/hamnoy.jpg", "caption": "Hamnøy"},
+      {"url": "https://example.com/haukland.jpg", "caption": "Haukland beach"}
+    ]}
   ]}}
 ]
 ```

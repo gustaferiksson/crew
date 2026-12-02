@@ -69,6 +69,14 @@ let crewCatalogs: [Catalog<ComponentImplementation>] = {
               "time": {"type": "string"}, "title": {"type": "string"}, "detail": {"type": "string"},
               "symbol": {"type": "string"}, "tone": \(toneSchema), "done": {"type": "boolean"}}}}
             """)) { CrewTimeline(node: $0) },
+        ComponentImplementation(name: "AddToCalendar", schema: crewSchema("AddToCalendar", required: ["title", "start"], properties: """
+            "title": {"type": "string"}, "start": {"type": "string"}, "end": {"type": "string"},
+            "allDay": {"type": "boolean"}, "location": {"type": "string"}, "notes": {"type": "string"}
+            """)) { CrewAddToCalendar(node: $0) },
+        ComponentImplementation(name: "Directions", schema: crewSchema("Directions", required: ["name", "latitude", "longitude"], properties: """
+            "name": {"type": "string"}, "latitude": {"type": "number"}, "longitude": {"type": "number"},
+            "mode": {"enum": ["driving", "walking", "transit"]}
+            """)) { CrewDirections(node: $0) },
         ComponentImplementation(name: "Stepper", schema: crewSchema("Stepper", required: ["value"], properties: """
             "label": {"type": "string"}, "min": {"type": "number"}, "max": {"type": "number"},
             "value": {"$ref": "https://a2ui.org/schemas/v0_9_1/common.json#/$defs/DynamicNumber"}

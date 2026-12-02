@@ -277,7 +277,7 @@ extension ChatFixture {
         [
           {"version":"v0.9","createSurface":{"surfaceId":"lofoten-weekend","catalogId":"https://crew.gustaf.dev/catalogs/crew/v1.json"}},
           {"version":"v0.9","updateComponents":{"surfaceId":"lofoten-weekend","components":[
-            {"id":"root","component":"Column","children":["header","numbers","days","photos"]},
+            {"id":"root","component":"Column","children":["header","go","save","numbers","days","photos"]},
             {"id":"header","component":"Header","title":"Lofoten in three days","subtitle":"Fri to Sun","symbol":"airplane","tone":"info"},
             {"id":"numbers","component":"Stat","items":[{"label":"Flights","value":"1 480 kr","delta":"-220 kr vs last week","tone":"success","symbol":"airplane"},{"label":"Driving","value":"186 km","symbol":"car"},{"label":"Daylight","value":"5 h 40 min","delta":"-12 min a day","tone":"warning","symbol":"sun.max"}]},
             {"id":"days","component":"Timeline","items":[
@@ -289,7 +289,9 @@ extension ChatFixture {
               {"url":"https://cdn.quickbutik.com/images/44586L/products/66ed2ff2aa0dc.jpeg","caption":"Reine"},
               {"url":"https://cdn.quickbutik.com/images/44586L/products/6acf91759f0f8.jpeg","caption":"Hamnøy"},
               {"url":"https://cdn.quickbutik.com/images/44586L/products/6acf2d7b70f58.jpeg","caption":"Haukland"}
-            ]}
+            ]},
+            {"id":"go","component":"Directions","name":"Reinebringen trailhead","latitude":67.9327,"longitude":13.0884,"mode":"driving"},
+            {"id":"save","component":"AddToCalendar","title":"Hike Reinebringen","start":"2026-12-05T10:00:00+01:00","end":"2026-12-05T13:00:00+01:00","location":"Reine, Lofoten"}
           ]}}
         ]
         ```

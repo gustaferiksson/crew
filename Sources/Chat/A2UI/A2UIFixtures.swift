@@ -276,8 +276,7 @@ extension ChatFixture {
         [
           {"version":"v0.9","createSurface":{"surfaceId":"stockholm-weather-oct7-13","catalogId":"https://crew.gustaf.dev/catalogs/crew/v1.json"}},
           {"version":"v0.9","updateComponents":{"surfaceId":"stockholm-weather-oct7-13","components":[
-            {"id":"root","component":"Card","child":"body"},
-            {"id":"body","component":"Column","children":["header","temperature","rain-title","rain","source"]},
+            {"id":"root","component":"Column","children":["header","temperature","rain-title","rain","source"]},
             {"id":"header","component":"Header","title":"Stockholm weather","subtitle":"7–13 October 2026 · Stockholm local time","symbol":"cloud.sun.fill","tone":"info"},
             {"id":"temperature","component":"Chart","kind":"line","unit":"°C","labels":["7 Oct","8 Oct","9 Oct","10 Oct","11 Oct","12 Oct","13 Oct"],"series":[{"name":"Daily high","values":[13.2,14.0,11.9,7.3,8.4,8.7,9.0]},{"name":"Daily low","values":[7.6,8.3,6.5,4.0,6.9,5.8,4.8]}]},
             {"id":"rain-title","component":"Text","text":"Daily precipitation","variant":"h4"},

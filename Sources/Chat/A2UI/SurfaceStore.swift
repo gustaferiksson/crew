@@ -56,7 +56,8 @@ final class SurfaceStore {
             guard turn.status != .streaming, turn.reply.contains("a2ui") else { continue }
             for source in replyBlocks[turn.reply] ?? read(turn.reply) {
                 guard case .surfaces(let ids, _, _) = blocks[source] else { continue }
-                cards += ids.map { ChatPins.Card(surface: $0, source: source, finishedAt: turn.finishedAt ?? turn.startedAt) }
+                cards += ids.filter { processor.surfaceGroupModel[$0]?.isInline != true }
+                    .map { ChatPins.Card(surface: $0, source: source, finishedAt: turn.finishedAt ?? turn.startedAt) }
                 for id in ids where owners[id] == source {
                     cardTurns[id] = turn.id
                 }

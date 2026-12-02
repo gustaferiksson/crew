@@ -2,20 +2,38 @@ import A2UICore
 import Foundation
 import Testing
 
+private func skillText() throws -> String {
+    try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources/Profile/crew-ui.SKILL.md"), encoding: .utf8)
+}
+
 private func skillBlocks() throws -> [String] {
-    let skill = try String(contentsOf: URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appending(path: "Sources/Profile/crew-ui.SKILL.md"), encoding: .utf8)
-    return markdownBlocks(from: skill).filter { $0.kind == .code(language: "a2ui") }.map { String($0.content.characters) }
+    markdownBlocks(from: try skillText()).filter { $0.kind == .code(language: "a2ui") }.map { String($0.content.characters) }
 }
 
 @MainActor @Test func everySkillExampleBuildsACardWithAHeader() throws {
     let blocks = try skillBlocks()
-    try #require(blocks.count == 5)
+    try #require(blocks.count == 7)
 
-    for block in blocks {
+    for block in blocks.prefix(3) {
         let model = try surface(block)
         #expect(model.rootNode?.type == "Card")
+        #expect(!model.isInline)
         #expect(nodes(model.rootNode).contains { $0.type == "Header" }, "\(block.prefix(120))")
     }
+    for block in blocks.dropFirst(3) {
+        let model = try surface(block)
+        #expect(model.rootNode != nil)
+        #expect(model.isInline, "\(block.prefix(120))")
+    }
+}
+
+@Test func theBundledSkillIsVersion12() throws {
+    let skill = try skillText()
+
+    #expect(crewUISkillVersion(skill) == 12)
+    let description = skill.firstMatch(of: /\ndescription: (.+)\n/).map { String($0.1) } ?? ""
+
+    #expect(description.count <= 60 && description.hasSuffix(".") && !description.contains(": "), "Hermes rejects a longer description and YAML a colon: \(description)")
 }
 
 @MainActor @Test func theSkillShoppingListTicksOffEveryItemUnderItsSection() throws {

@@ -1,7 +1,7 @@
 ---
 name: crew-ui
-description: Use for places, plans, events, comparisons, weather, charts.
-version: 14
+description: Load for any answer with data, places, plans or options.
+version: 15
 ---
 
 # Rich UI in Crew

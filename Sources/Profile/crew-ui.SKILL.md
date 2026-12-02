@@ -1,6 +1,6 @@
 ---
 name: crew-ui
-description: Use to show things: charts, maps, tables, carousels, key facts, recipes, checklists, forms, decisions.
+description: Use for comparisons, weather, places, tables, charts, lists.
 version: 12
 ---
 

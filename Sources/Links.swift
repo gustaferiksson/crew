@@ -19,6 +19,14 @@ nonisolated enum LinkDestination {
 }
 
 #if os(iOS)
+func topPresentedController() -> UIViewController? {
+    let root = UIApplication.shared.connectedScenes
+        .compactMap { ($0 as? UIWindowScene)?.keyWindow }
+        .first { $0.isKeyWindow }?
+        .rootViewController
+    return root.flatMap { Array(sequence(first: $0, next: \.presentedViewController)).last }
+}
+
 extension OpenURLAction {
     static let inAppBrowser = OpenURLAction { url in
         guard LinkDestination(url) == .inApp else { return .systemAction }
@@ -30,12 +38,8 @@ extension OpenURLAction {
     }
 
     private static func presentSafari(with url: URL) {
-        let root = UIApplication.shared.connectedScenes
-            .compactMap { ($0 as? UIWindowScene)?.keyWindow }
-            .first { $0.isKeyWindow }?
-            .rootViewController
-        guard let root else { return UIApplication.shared.open(url) }
-        guard let top = Array(sequence(first: root, next: \.presentedViewController)).last, !(top is SFSafariViewController) else { return }
+        guard let top = topPresentedController() else { return UIApplication.shared.open(url) }
+        guard !(top is SFSafariViewController) else { return }
         let configuration = SFSafariViewController.Configuration()
         configuration.entersReaderIfAvailable = false
         let safari = SFSafariViewController(url: url, configuration: configuration)

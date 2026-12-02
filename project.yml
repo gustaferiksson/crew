@@ -282,6 +282,14 @@ targets:
       - Sources/Chat/A2UI/TableWidth.swift
       - Sources/Chat/A2UI/CrewChartMap.swift
       - Sources/Chat/A2UI/CrewCarousel.swift
+      - Sources/Chat/A2UI/CrewStat.swift
+      - Sources/Chat/A2UI/CrewGallery.swift
+      - Sources/Chat/A2UI/CrewTimeline.swift
+      - Sources/Chat/A2UI/CrewDirections.swift
+      - Sources/Chat/A2UI/CrewHandoffRow.swift
+      - Sources/Chat/A2UI/CrewAddToCalendar.swift
+      - Sources/Chat/A2UI/CalendarEvent.swift
+      - Sources/Chat/A2UI/EventEditor.swift
       - Sources/Chat/A2UI/CrewStepper.swift
       - Sources/Chat/A2UI/CrewTimer.swift
       - Sources/Chat/A2UI/CardTimerRow.swift

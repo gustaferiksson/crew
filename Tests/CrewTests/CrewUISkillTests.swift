@@ -27,10 +27,10 @@ private func skillBlocks() throws -> [String] {
     }
 }
 
-@Test func theBundledSkillIsVersion14() throws {
+@Test func theBundledSkillIsVersion15() throws {
     let skill = try skillText()
 
-    #expect(crewUISkillVersion(skill) == 14)
+    #expect(crewUISkillVersion(skill) == 15)
     let description = skill.firstMatch(of: /\ndescription: (.+)\n/).map { String($0.1) } ?? ""
 
     #expect(description.count <= 60 && description.hasSuffix(".") && !description.contains(": "), "Hermes rejects a longer description and YAML a colon: \(description)")

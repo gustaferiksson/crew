@@ -36,15 +36,17 @@ struct SurfaceBlock: View {
             VStack(alignment: .leading, spacing: 12) {
                 ForEach(created, id: \.self) { id in
                     if let model = store.processor.surfaceGroupModel[id] {
-                        if store.owners[id] == source {
-                            card(model, id: id, in: store, revised: revised.contains(id))
-                        } else {
+                        if store.owners[id] != source {
                             CardUpdateLine(model: model, id: id, direction: .below)
+                        } else if model.isInline {
+                            inline(model, id: id, in: store, revised: revised.contains(id))
+                        } else {
+                            card(model, id: id, in: store, revised: revised.contains(id))
                         }
                     }
                 }
                 ForEach(updated, id: \.self) { id in
-                    if store.present.contains(id), let model = store.processor.surfaceGroupModel[id] {
+                    if store.cardTurns[id] != nil, let model = store.processor.surfaceGroupModel[id] {
                         CardUpdateLine(model: model, id: id, direction: .above)
                     } else {
                         CardGoneLine()
@@ -57,11 +59,37 @@ struct SurfaceBlock: View {
         } else if let store, case .failed(let reason) = store.blocks[source] {
             FailedSurface(reason: reason, source: source)
         } else {
+            streaming
+                .task(id: previewStep(forLength: source.utf8.count)) { refreshPreview() }
+        }
+    }
+
+    @ViewBuilder private var streaming: some View {
+        if let preview, preview.isInline {
+            Surface(viewModel: preview, catalogs: crewCatalogs)
+                .environment(\.cardModel, preview)
+                .transaction { $0.animation = nil }
+                .disabled(true)
+                .frame(maxWidth: 560, alignment: .leading)
+        } else {
             CardPreview(model: preview ?? SurfaceViewModel(surfaceID: "", catalogs: [:]), fallbackTitle: String(localized: "Preparing card…")) { _ in }
                 .disabled(true)
                 .background { Color.clear.glassEffect(.regular, in: .rect(cornerRadius: cardCorner)) }
                 .frame(maxWidth: 560, alignment: .leading)
-                .task(id: previewStep(forLength: source.utf8.count)) { refreshPreview() }
+        }
+    }
+
+    private func inline(_ model: SurfaceViewModel, id: String, in store: SurfaceStore, revised: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Surface(viewModel: model, catalogs: crewCatalogs)
+                .id(store.owners[id])
+                .environment(\.cardModel, model)
+                .frame(maxWidth: 560, alignment: .leading)
+            if revised {
+                Text("Updated")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

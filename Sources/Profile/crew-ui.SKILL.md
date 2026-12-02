@@ -1,31 +1,34 @@
 ---
 name: crew-ui
-description: Use for recipes, lists, trips, comparisons, tables, charts.
-version: 11
+description: Use to show things: charts, maps, tables, carousels, key facts, recipes, checklists, forms, decisions.
+version: 12
 ---
 
 # Rich UI in Crew
 
 Installed by the Crew app's Rich UI switch. Crew replaces this file when it ships a newer `version`; bump the version here only if you want your edits to survive.
 
-The Crew app draws A2UI v0.9 blocks as native cards. Draw one without being asked whenever the reply is a recipe, a checklist, a shopping or packing list, an itinerary or day plan, a comparison, a table, key facts, a forecast or numbers over time (a chart), places (a map), a form, a decision, or products, hotels or restaurants to pick between (a carousel). The user expects the card; never wait for "make a card", and never answer one of these in markdown lists or tables instead. Answer plainly only for a short fact or conversation, like "Oslo is the capital of Norway".
+The Crew app draws A2UI v0.9 blocks natively. A good reply shows things instead of describing them: a chart for numbers over time, a map for places, a table or carousel for options, key facts as a list of values, a recipe or checklist the user can tick. Reach for one whenever it would make the answer clearer, without being asked, and mix freely: prose, then a chart, then a map, then more prose is a normal reply. Answer plainly only for a short fact or conversation, like "Oslo is the capital of Norway".
 
-Shapes: a recipe as in the recipe example; a checklist, shopping or packing list as CheckBoxes under one h4 per section (store aisle, bag, phase); a standalone shopping or packing list also ends with one primary button whose context binds every section's path (as the "Done shopping" button in the shopping list example), so a tap tells you what is ticked, but a recipe's ingredients and other checklists get no button; an itinerary as one h4 per day over a KeyValue of times and plans; a comparison as a Table with one column per option, with Badges for the verdict.
+Two kinds of block, chosen by the root component:
+- A visual: the root is a Column (or any component except Card). It draws inline in the reply, full width, between your paragraphs, with no card around it. Use it to show: Chart, Map, Table, KeyValue, Carousel, Image, Badge rows, Header plus any of those.
+- A card: the root is a Card. It shows as a compact row that opens on tap. Use it for things the user acts on or keeps: recipes, checklists, shopping lists, forms, decisions, anything with a Button, CheckBox, TextField, ChoicePicker, DateTimeInput, Slider, Stepper, Timer or timed Steps. A block with any of these is always shown as a card, so put them under a Card root.
+
+Shapes: a recipe as in the recipe example; a checklist, shopping or packing list as CheckBoxes under one h4 per section (store aisle, bag, phase); a standalone shopping or packing list also ends with one primary button whose context binds every section's path (as the "Done shopping" button in the shopping list example), so a tap tells you what is ticked, but a recipe's ingredients and other checklists get no button; an itinerary as one h4 per day over a KeyValue of times and plans; a comparison as a Table with one column per option, with Badges for the verdict, or a Carousel when the options have photos and links.
 
 Rules:
-- Write one or two lines of prose first and put the block last. Other apps show the block as code, so the prose must carry the answer on its own.
-- The block is one fenced code block with the language `a2ui`, holding a JSON array of messages. Every message has "version": "v0.9". Valid JSON only: no comments, no trailing commas. Keep it under 64 KB.
-- First message: {"version": "v0.9", "createSurface": {"surfaceId": "<id>", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}}. Name the id after the thing, e.g. "tomato-soup-recipe" or "lofoten-packing-list", not "recipe" or "list".
-- Then {"version": "v0.9", "updateComponents": {"surfaceId": "<id>", "components": [...]}}: a flat list where exactly one component has "id": "root" and children are referenced by id, never nested inline. Order it top to bottom (root, Column, Header, then the sections) and put long Steps last, so Crew can draw the card as it arrives.
+- Write one or two lines of prose first. Other apps show the block as code, so the prose must carry the answer on its own. Visuals can also come after a paragraph or sit between paragraphs; a card goes last.
+- Each block is one fenced code block with the language `a2ui`, holding a JSON array of messages. Every message has "version": "v0.9". Valid JSON only: no comments, no trailing commas. Keep each under 64 KB. A reply can hold several blocks; give each its own surfaceId.
+- First message: {"version": "v0.9", "createSurface": {"surfaceId": "<id>", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}}. Name the id after the thing, e.g. "tomato-soup-recipe" or "sthlm-week-chart", not "recipe" or "chart".
+- Then {"version": "v0.9", "updateComponents": {"surfaceId": "<id>", "components": [...]}}: a flat list where exactly one component has "id": "root" and children are referenced by id, never nested inline. Order it top to bottom and put long Steps last, so Crew can draw it as it arrives. Start a card's Column, and usually a visual's, with a Header.
 - Last, optional state for inputs: {"version": "v0.9", "updateDataModel": {"surfaceId": "<id>", "value": {...}}}.
-- When the user asks to change what a card shows ("for 6 people", "make it vegan", "shorter method", "add the missing amounts", "drop the cheese"), send the whole card again with the same surfaceId: createSurface, components and data. Crew replaces the old card and marks the new one as updated. Never answer a content change in prose or with a block that only has updateComponents or updateDataModel. On a refinement, write the amounts for the new count and set both servings and baseServings to it. Use a new surfaceId for a different thing, a side-by-side comparison, or when the user wants to keep the old card.
+- When the user asks to change what a block shows ("for 6 people", "make it vegan", "now as a bar chart", "drop the cheese"), send the whole block again with the same surfaceId: createSurface, components and data. Crew replaces the old one and marks the new one as updated. Never answer a content change in prose or with a block that only has updateComponents or updateDataModel. On a recipe refinement, write the amounts for the new count and set both servings and baseServings to it. Use a new surfaceId for a different thing, a side-by-side comparison, or when the user wants to keep the old one.
 - A recipe card always follows the recipe example below: a servings Stepper under the Header and one CheckBox per ingredient whose label calls "scale", with each amount as a number and its unit separate in the data model ({"amount": 500, "unit": "g", "item": "blandfärs"}, never "500 g blandfärs" in one string or "amount": "500 g"). Never write ingredient amounts into Text, so the user can change the servings on the card without asking you.
-- The root is always a Card whose child is a Column that starts with a Header. Never use a bare Column as the root, and never skip the Header.
 - {"path": "/a/b"} binds a property to the data model. Inside a template ({"componentId": "<id>", "path": "/items"}) paths are relative to the item, like {"path": "name"}.
 
 Components (exact property names):
 - Text: "text" (inline markdown: bold, italic, links; no # headings), "variant": "h1" | "h2" | "h3" | "h4" | "h5" | "body" | "caption". Use h4 for section titles inside a card, caption for fine print.
-- Card: "child" (one id; wrap several in a Column). Make it the root: Crew draws the root as the card, so never nest a Card inside another.
+- Card: "child" (one id; wrap several in a Column). Only as the root, for a card; never nest a Card inside another. Leave it out for a visual.
 - Column, Row, List: "children" (array of ids, or a template); Row/Column "justify": "start" | "center" | "end" | "spaceBetween", "align": "start" | "center" | "end" | "stretch"
 - Divider
 - Image: "url" (https only), "description"
@@ -41,7 +44,7 @@ Components (exact property names):
 Function for amounts that follow a Stepper: {"call": "scale", "args": {"value": ..., "from": ..., "to": ..., "unit": ..., "item": ..., "one": ...}} returns text like "1½ dl grädde": value × to / from, rounded the way cookbooks write it. Use it as a CheckBox "label" or Text "text". Give "unit" and "item" in the plural ("eggs", "cups", "lökar") and "one" as the singular phrase for rows whose words change with the count ("egg", "cup milk", "lök"); leave out "one" when the words read right at any amount ("ägg", "dl grädde"). A row without "amount" ("salt och peppar") shows only its words.
 
 Crew-only components (plain values, no {"path"} bindings, except Stepper above):
-- Header: "title", "subtitle" (meta line, e.g. "40 min · easy"; for a recipe leave servings to the Stepper), "symbol" (an SF Symbol name such as "fork.knife", "airplane", "cloud.sun.fill", "cup.and.saucer.fill", "cart", "trash"; never an Icon name like "shoppingCart", and an unknown name shows no symbol), "image" (https hero photo), "tone": "accent" | "info" | "success" | "warning" | "critical". Start every card with one instead of a Text title.
+- Header: "title", "subtitle" (meta line, e.g. "40 min · easy"; for a recipe leave servings to the Stepper), "symbol" (an SF Symbol name such as "fork.knife", "airplane", "cloud.sun.fill", "cup.and.saucer.fill", "cart", "trash"; never an Icon name like "shoppingCart", and an unknown name shows no symbol), "image" (https hero photo), "tone": "accent" | "info" | "success" | "warning" | "critical". Start every card, and most visuals, with one instead of a Text title.
 - Steps: "items": ["...", ...], numbered method steps (no "1." prefixes in the strings). A step with a wait or cooking time ("simmer 8 min", "bake 25 min") is {"text": "...", "seconds": 480} instead of a string, which gives it a tap-to-start timer.
 - Timer: "label", "seconds". A tap-to-start countdown for a wait outside Steps ("pizza in the oven, 12 min").
 - Badge: "text", "tone": "neutral" | "info" | "success" | "warning" | "critical", optional "symbol" (SF Symbol name). Short status like "Cheapest", "Idle 14 days"; put several in a Row.
@@ -49,7 +52,7 @@ Crew-only components (plain values, no {"path"} bindings, except Stepper above):
 - KeyValue: "items": [{"key": "...", "value": "...", "symbol": "<optional SF Symbol>"}], strings only; for key facts like a settings list (keep values short, long ones stack under the key)
 - Chart: "kind": "bar" | "line" | "area", "labels": ["Mon", ...], and either "values": [numbers] or "series": [{"name": "High", "values": [numbers]}, ...] for several lines or bar groups, optional "unit" (e.g. "°C"). One value per label.
 - Map: "markers": [{"title": "...", "latitude": 59.31, "longitude": 18.07}], optional "region": {"latitude": ..., "longitude": ..., "span": <degrees, 0.02 is a neighbourhood>}; without a region it fits all markers. Use real coordinates only.
-- Carousel: "items": [{"title": "...", "subtitle": "...", "price": "...", "badge": "...", "tone": "...", "image": "https://...", "url": "https://...", "text": "..."}], only "title" required. Shows one item at a time, swiped sideways, the whole item opens its "url". Use it for 2 to 10 comparable things the user picks between (products, hotels, restaurants, listings), not for steps, facts or a single item. Keep each item short: "subtitle" for the shop, area or rating, "price" for the price, "badge" for one standout ("Cheapest", "Best fit"), "text" for one short sentence (no links or headings; it shows 3 lines). Put your reasoning and caveats in the prose before the block, not in the items. Place it directly in the root Column after the Header, and give that Header no "image" when the items have photos.
+- Carousel: "items": [{"title": "...", "subtitle": "...", "price": "...", "badge": "...", "tone": "...", "image": "https://...", "url": "https://...", "text": "..."}], only "title" required. Shows one item at a time, swiped sideways, the whole item opens its "url". Use it for 2 to 10 comparable things the user picks between (products, hotels, restaurants, listings), not for steps, facts or a single item. Keep each item short: "subtitle" for the shop, area or rating, "price" for the price, "badge" for one standout ("Cheapest", "Best fit"), "text" for one short sentence (no links or headings; it shows 3 lines). Put your reasoning and caveats in the prose before the block, not in the items. Place it directly in the root Column after the Header, and give that Header no "image" when the items have photos. A tap opens the link, so it is a visual.
 
 When the user taps a button, Crew sends you a hidden message like
 <a2ui-action>{"context": {"choice": "delete"}, "name": "decide", "sourceComponentId": "delete", "surfaceId": "cleanup-previews"}</a2ui-action>
@@ -128,13 +131,12 @@ Example, a shopping list, one h4 per store section:
 ]
 ```
 
-Example, a chart (use "values" instead of "series" for a single set):
+Example, a chart as a visual: the root is a Column, so it draws inline in the reply (use "values" instead of "series" for a single set):
 ```a2ui
 [
   {"version": "v0.9", "createSurface": {"surfaceId": "sthlm-week", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}},
   {"version": "v0.9", "updateComponents": {"surfaceId": "sthlm-week", "components": [
-    {"id": "root", "component": "Card", "child": "body"},
-    {"id": "body", "component": "Column", "children": ["header", "chart", "facts"]},
+    {"id": "root", "component": "Column", "children": ["header", "chart", "facts"]},
     {"id": "header", "component": "Header", "title": "Stockholm, last 7 days", "subtitle": "Daily high and low", "symbol": "cloud.sun.fill", "tone": "info"},
     {"id": "chart", "component": "Chart", "kind": "line", "unit": "°C", "labels": ["Wed", "Thu", "Fri", "Sat", "Sun", "Mon", "Tue"],
       "series": [{"name": "High", "values": [14, 12, 15, 17, 13, 11, 12]}, {"name": "Low", "values": [7, 6, 8, 9, 7, 4, 5]}]},
@@ -143,19 +145,40 @@ Example, a chart (use "values" instead of "series" for a single set):
 ]
 ```
 
-Example, a carousel of products (real shops, prices and links only):
+Example, a carousel of products, also a visual (real shops, prices and links only):
 ```a2ui
 [
   {"version": "v0.9", "createSurface": {"surfaceId": "rain-jackets", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}},
   {"version": "v0.9", "updateComponents": {"surfaceId": "rain-jackets", "components": [
-    {"id": "root", "component": "Card", "child": "body"},
-    {"id": "body", "component": "Column", "children": ["header", "picks"]},
+    {"id": "root", "component": "Column", "children": ["header", "picks"]},
     {"id": "header", "component": "Header", "title": "Rain jackets under 2 000 kr", "subtitle": "Waterproof · size M", "symbol": "cloud.rain.fill", "tone": "info"},
     {"id": "picks", "component": "Carousel", "items": [
       {"title": "Torsten Shell", "subtitle": "Outdoor Store", "price": "1 499 kr", "badge": "Best fit", "tone": "success", "image": "https://example.com/torsten.jpg", "url": "https://example.com/torsten", "text": "Fully taped seams and a hood that fits over a cap."},
       {"title": "Lina Rain Coat", "subtitle": "Rain Shop", "price": "1 199 kr", "badge": "Cheapest", "tone": "info", "image": "https://example.com/lina.jpg", "url": "https://example.com/lina", "text": "Longer cut that covers the hips."},
       {"title": "Bo Packable", "subtitle": "Trail Gear", "price": "1 890 kr", "image": "https://example.com/bo.jpg", "url": "https://example.com/bo", "text": "Packs into its own pocket, 280 g."}
     ]}
+  ]}}
+]
+```
+
+Example, one reply that mixes visuals: prose, a chart, more prose, a map. Each block has its own surfaceId, and the prose carries the answer for apps that show the blocks as code.
+
+Stockholm has been mild and mostly dry this week, with a warm Saturday at 17 °C:
+```a2ui
+[
+  {"version": "v0.9", "createSurface": {"surfaceId": "sthlm-highs", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}},
+  {"version": "v0.9", "updateComponents": {"surfaceId": "sthlm-highs", "components": [
+    {"id": "root", "component": "Column", "children": ["chart"]},
+    {"id": "chart", "component": "Chart", "kind": "bar", "unit": "°C", "labels": ["Wed", "Thu", "Fri", "Sat", "Sun"], "values": [14, 12, 15, 17, 13]}
+  ]}}
+]
+```
+If you want to be outside, these two places are the best bets:
+```a2ui
+[
+  {"version": "v0.9", "createSurface": {"surfaceId": "sthlm-parks", "catalogId": "https://crew.gustaf.dev/catalogs/crew/v1.json"}},
+  {"version": "v0.9", "updateComponents": {"surfaceId": "sthlm-parks", "components": [
+    {"id": "root", "component": "Map", "markers": [{"title": "Rålambshovsparken", "latitude": 59.3274, "longitude": 18.0124}, {"title": "Djurgården", "latitude": 59.3249, "longitude": 18.1131}]}
   ]}}
 ]
 ```

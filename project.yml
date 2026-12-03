@@ -238,6 +238,8 @@ targets:
       - Sources/Chat/TranscriptRow.swift
       - Sources/Chat/UserBubble.swift
       - Sources/Chat/MessageMenu.swift
+      - Sources/Chat/ReactionPicker.swift
+      - Sources/Chat/ReactionBadge.swift
       - Sources/Chat/ReplyText.swift
       - Sources/Chat/Markdown.swift
       - Sources/Chat/TrackpadSwipe.swift

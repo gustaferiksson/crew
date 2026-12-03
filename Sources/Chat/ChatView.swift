@@ -21,6 +21,7 @@ struct ChatActions {
     var dismissShopOffer: () -> Void = {}
     var loadEarlier: () -> Void = {}
     var reply: ((Turn.ID) -> Void)?
+    var react: ((Turn.ID, ReactionSide, String?) -> Void)?
     var openTeammate: (Bot.ID) -> Void = { _ in }
     var dismissDelivery: (String) -> Void = { _ in }
 }
@@ -646,6 +647,12 @@ struct TurnView: View {
     static var bodies = 0
     #endif
 
+    private func reactionTarget(on side: ReactionSide) -> ReactionTarget? {
+        guard let react = latest?.actions.react, turn.status != .streaming, turn.pending == nil else { return nil }
+        let reactions = side == .prompt ? turn.promptReactions : turn.replyReactions
+        return ReactionTarget(mine: reactions?.first { $0.author == "user" }?.emoji) { react(turn.id, side, $0) }
+    }
+
     var body: some View {
         #if DEBUG
         let _ = Self.bodies += 1
@@ -696,7 +703,8 @@ struct TurnView: View {
                             .offset(x: reveal)
                     }
                     if !prompt.text.isEmpty {
-                        UserBubble(text: prompt.text, mentionable: mentionable, turnID: turn.id, pending: turn.pending, unqueue: { latest?.actions.unqueue(turn.id) })
+                        UserBubble(text: prompt.text, mentionable: mentionable, turnID: turn.id, pending: turn.pending, reactions: turn.promptReactions ?? [], unqueue: { latest?.actions.unqueue(turn.id) })
+                            .environment(\.reactionTarget, reactionTarget(on: .prompt))
                             .offset(x: reveal)
                             .modifier(Timestamp(date: prompt.sentAt, reveal: reveal, width: timestampWidth))
                     }
@@ -741,8 +749,13 @@ struct TurnView: View {
                         .environment(\.surfaces, surfaces)
                         .padding(12)
                         .modifier(MessageMenu(text: turn.reply, shape: .rect(cornerRadius: 18), speech: turn.status == .streaming ? nil : ("\(turn.id)-reply", turn.speaker ?? profile, speakerName)))
+                        .environment(\.reactionTarget, reactionTarget(on: .reply))
                         .padding(-12)
                         .modifier(Timestamp(date: turn.finishedAt ?? turn.startedAt, reveal: reveal, width: timestampWidth))
+                    if let reactions = turn.replyReactions, !reactions.isEmpty {
+                        ReactionBadge(reactions: reactions)
+                            .padding(.top, -8)
+                    }
                 }
                 if turn.status == .error {
                     HStack(spacing: 8) {

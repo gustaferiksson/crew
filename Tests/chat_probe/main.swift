@@ -96,6 +96,44 @@ func show(_ label: String, _ chat: ChatSession) {
     for line in summary(chat.transcript).suffix(4) { print("  ", line) }
 }
 
+if phases.contains("react") {
+    let bot = try await crewTest()
+    let (stored, snapshot) = try await openBotChat(bot.canonicalSession?.id, profile: "crew-test", via: gateway)
+    let session = snapshot.sessionID.rawValue
+    func react(_ label: String, _ role: String, _ emoji: String?, _ author: String) async {
+        let all: [String: JSONValue] = ["session_id": .string(session), "newest_role": .string(role), "emoji": emoji.map(JSONValue.string) ?? .null, "author": .string(author)]
+        do {
+            let reply = try await gateway.call("message.react", all, as: JSONValue.self)
+            print(label, String(decoding: try encoder.encode(reply), as: UTF8.self))
+        } catch {
+            print(label, "ERROR", error)
+        }
+    }
+    func rows() async throws -> [JSONValue] {
+        let (data, _) = try await urlSession.data(for: historyRequest(of: stored ?? bot.canonicalSession!.id, profile: "crew-test", on: server, limit: 12))
+        guard case .object(let page) = try JSONDecoder().decode(JSONValue.self, from: data), case .array(let messages) = page["messages"] else { return [] }
+        return messages
+    }
+    func dump(_ label: String) async throws {
+        for row in try await rows() {
+            guard case .object(let object) = row, case .string(let role) = object["role"], role == "user" || role == "assistant" else { continue }
+            let extra = object.filter { !["content", "tool_calls", "reasoning", "reasoning_content", "display_content", "display_commentary", "display_reasoning", "timestamp", "tool_call_id"].contains($0.key) }
+            print(label, String(decoding: try encoder.encode(JSONValue.object(extra)), as: UTF8.self))
+        }
+    }
+    try await dump("before")
+    await react("user heart", "user", "❤️", "user")
+    await react("assistant thumbs", "assistant", "👍", "user")
+    await react("assistant bot", "assistant", "😂", "agent")
+    await react("user bot", "user", "👍", "agent")
+    try await dump("after")
+    await react("user same", "user", "❤️", "user")
+    await react("user replace", "user", "😂", "user")
+    await react("user clear", "user", nil, "user")
+    try await dump("cleared")
+    exit(0)
+}
+
 if phases.contains("room-list") {
     let store = BotStore(fixture: [], statuses: [:])
     Task { await store.run(gateway, urlSession: urlSession) }

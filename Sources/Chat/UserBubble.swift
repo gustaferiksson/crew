@@ -5,6 +5,7 @@ struct UserBubble: View {
     let mentionable: [Bot]
     let turnID: Turn.ID
     var pending: Turn.Pending?
+    var reactions: [Reaction] = []
     var unqueue: (() -> Void)?
 
     @Environment(BotStore.self) private var roster
@@ -65,6 +66,12 @@ struct UserBubble: View {
                 }
             }
             .modifier(MessageMenu(text: text, shape: shape, remove: pending == .queued ? unqueue : nil))
+            .overlay(alignment: .topLeading) {
+                if !reactions.isEmpty {
+                    ReactionBadge(reactions: reactions)
+                        .offset(x: -10, y: -12)
+                }
+            }
         .containerRelativeFrame(.horizontal, alignment: .trailing) { length, _ in min(length * 0.75, 560) }
         .frame(maxWidth: .infinity, alignment: .trailing)
         #if os(iOS)

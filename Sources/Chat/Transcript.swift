@@ -45,6 +45,21 @@ nonisolated struct Turn: Identifiable, Codable, Sendable, Equatable {
     var output: String?
     var thread: String?
     var stopReason: String?
+    var promptRow: Int?
+    var replyRow: Int?
+    var promptReactions: [Reaction]?
+    var replyReactions: [Reaction]?
+}
+
+nonisolated struct Reaction: Codable, Sendable, Equatable {
+    static let palette = ["\u{2764}\u{FE0F}", "\u{1F44D}", "\u{1F44E}", "\u{1F602}", "\u{203C}\u{FE0F}", "\u{2753}"]
+
+    var emoji: String
+    var author: String
+}
+
+nonisolated enum ReactionSide: Sendable {
+    case prompt, reply
 }
 
 nonisolated extension Turn {
@@ -402,7 +417,7 @@ extension Transcript {
             let text = row.displayContent ?? row.content ?? ""
             if row.role == "user", row.displayKind == "steer", !turns.isEmpty {
                 closeThinking(at: date)
-                turns.append(Turn(id: String(row.id), prompt: Prompt(text: text, sentAt: date), status: .complete, startedAt: date, finishedAt: date, isSteer: true))
+                turns.append(Turn(id: String(row.id), prompt: Prompt(text: text, sentAt: date), status: .complete, startedAt: date, finishedAt: date, isSteer: true, promptRow: row.id, promptReactions: row.displayMetadata?.reactions))
                 continue
             }
             if row.role == "user" {
@@ -416,7 +431,7 @@ extension Transcript {
                     let prompt = notice == nil && delivery == nil && kind != "hidden" ? Prompt(raw: part, sentAt: start) : nil
                     let isRoutine = notice != nil && part.hasPrefix("[Cronjob \"")
                     let hiddenText = kind == "hidden" || isRoutine ? (parts.count == 1 ? row.content ?? part : part) : nil
-                    turns.append(Turn(id: index == 0 ? String(row.id) : "\(row.id)-\(index)", prompt: prompt, notice: notice, agentMessage: AgentMessage(part), delivery: delivery, deliveryFailure: DeliveryFailure(notice: part), hiddenText: hiddenText, status: .complete, startedAt: start, finishedAt: start, isRoutine: isRoutine))
+                    turns.append(Turn(id: index == 0 ? String(row.id) : "\(row.id)-\(index)", prompt: prompt, notice: notice, agentMessage: AgentMessage(part), delivery: delivery, deliveryFailure: DeliveryFailure(notice: part), hiddenText: hiddenText, status: .complete, startedAt: start, finishedAt: start, isRoutine: isRoutine, promptRow: index == 0 && prompt != nil ? row.id : nil, promptReactions: index == 0 && prompt != nil ? row.displayMetadata?.reactions : nil))
                 }
                 continue
             }
@@ -427,6 +442,24 @@ extension Transcript {
             if row.role == "tool", let callID = row.toolCallId {
                 completeTool(id: callID, result: row.content ?? "", summary: nil, duration: nil, at: date)
             }
+        }
+    }
+
+    mutating func setReactions(_ reactions: [Reaction], on side: ReactionSide, row: Int?, in id: Turn.ID) {
+        guard let index = turns.firstIndex(where: { $0.id == id }) else { return }
+        if side == .prompt {
+            turns[index].promptRow = row ?? turns[index].promptRow
+            turns[index].promptReactions = reactions
+        } else {
+            turns[index].replyRow = row ?? turns[index].replyRow
+            turns[index].replyReactions = reactions
+        }
+    }
+
+    mutating func setReactions(_ reactions: [Reaction], row: Int) {
+        for index in turns.indices {
+            if turns[index].promptRow == row { turns[index].promptReactions = reactions }
+            if turns[index].replyRow == row { turns[index].replyReactions = reactions }
         }
     }
 
@@ -648,6 +681,8 @@ extension Transcript {
         } else if !content.isEmpty {
             sealReplyAsNote(at: date)
             turns[index].reply = content
+            turns[index].replyRow = row.id
+            turns[index].replyReactions = row.displayMetadata?.reactions
         }
         turns[index].finishedAt = date
     }
@@ -681,6 +716,8 @@ extension Transcript {
         guard let index = turns.indices.last, !turns[index].reply.isEmpty else { return }
         narrate(turns[index].reply, id: UUID().uuidString, at: date)
         turns[index].reply = ""
+        turns[index].replyRow = nil
+        turns[index].replyReactions = nil
     }
 
     private mutating func appendWork(_ kind: WorkItem.Kind, id: String, at date: Date) {

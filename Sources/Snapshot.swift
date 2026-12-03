@@ -74,6 +74,7 @@ enum Snapshot: String {
     case chatA2UISaved = "chat-a2ui-saved"
     case chatA2UITimer = "chat-a2ui-timer"
     case chatA2UIShopping = "chat-a2ui-shopping"
+    case chatReactions = "chat-reactions"
     case layout
     case readme
     case layoutInspector = "layout-inspector"

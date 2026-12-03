@@ -166,6 +166,28 @@ final class ChatSession: AttachmentSource {
     static let ownerBusyCode = 4090
     static let ownerBusyPrefix = "The gateway is running a turn in this chat"
 
+    func react(_ emoji: String?, on side: ReactionSide, in id: Turn.ID) {
+        guard let runtime, let index = transcript.turns.firstIndex(where: { $0.id == id }) else { return }
+        let turn = transcript.turns[index]
+        let row = side == .prompt ? turn.promptRow : turn.replyRow
+        guard row != nil || index == transcript.turns.count - 1 else { return }
+
+        let before = (side == .prompt ? turn.promptReactions : turn.replyReactions) ?? []
+        let mine = emoji.map { [Reaction(emoji: $0, author: "user")] } ?? []
+        transcript.setReactions(before.filter { $0.author != "user" } + mine, on: side, row: nil, in: id)
+        let target: [String: JSONValue] = row.map { ["row_id": .number(Double($0))] } ?? ["newest_role": .string(side == .prompt ? "user" : "assistant")]
+        let params = target.merging(["session_id": .string(runtime.rawValue), "emoji": emoji.map(JSONValue.string) ?? .null, "author": .string("user")]) { $1 }
+        Task {
+            do {
+                let reply = try await gateway.call("message.react", params, as: ReactReply.self)
+                transcript.setReactions(reply.reactions, on: side, row: reply.rowID, in: id)
+            } catch {
+                transcript.setReactions(before, on: side, row: nil, in: id)
+                failure = error.localizedDescription
+            }
+        }
+    }
+
     func unqueue(_ id: Turn.ID) {
         returned += transcript.dropWaiting { $0.id == id }
     }
@@ -584,6 +606,10 @@ final class ChatSession: AttachmentSource {
             guard seq > appliedSeq else { return }
             appliedSeq = seq
         }
+        if event.type == "message.reaction" {
+            guard let data = try? JSONEncoder().encode(event.payload), let update = try? JSONDecoder().decode(ReactReply.self, from: data) else { return }
+            return transcript.setReactions(update.reactions, row: update.rowID)
+        }
         let payload = (try? JSONDecoder().decode(EventPayload.self, from: JSONEncoder().encode(event.payload))) ?? EventPayload()
         if let todos = payload.todos, payload.revision ?? .max >= todoRevision {
             self.todos = todos
@@ -793,6 +819,16 @@ nonisolated func botChatRetirement(of runtime: RuntimeSessionID, at date: Date =
         ("session.title", ["session_id": session, "title": .string(title)]),
         ("session.archive", ["session_id": session, "archived": .bool(true)]),
     ]
+}
+
+nonisolated private struct ReactReply: Decodable, Sendable {
+    let rowID: Int
+    let reactions: [Reaction]
+
+    private enum CodingKeys: String, CodingKey {
+        case reactions
+        case rowID = "row_id"
+    }
 }
 
 nonisolated private struct ContextBreakdown: Decodable, Sendable {

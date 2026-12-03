@@ -4,6 +4,12 @@ extension EnvironmentValues {
     @Entry var messageSelection: Binding<Bool>?
     @Entry var transcriptTaps = 0
     @Entry var replyTarget: Turn.ID?
+    @Entry var reactionTarget: ReactionTarget?
+}
+
+struct ReactionTarget {
+    let mine: String?
+    let react: (String?) -> Void
 }
 
 struct MessageMenu<PreviewShape: Shape>: ViewModifier {
@@ -15,6 +21,7 @@ struct MessageMenu<PreviewShape: Shape>: ViewModifier {
     @State private var isSelecting = false
     @Environment(\.transcriptTaps) private var transcriptTaps
     @Environment(\.replyTarget) private var replyTarget
+    @Environment(\.reactionTarget) private var reactionTarget
     @Environment(\.chatActions) private var latest
 
     private var reply: (() -> Void)? {
@@ -41,6 +48,9 @@ struct MessageMenu<PreviewShape: Shape>: ViewModifier {
             }
             .contextMenu {
                 if !isSelecting {
+                    if let reactionTarget {
+                        ReactionPicker(target: reactionTarget)
+                    }
                     if let reply {
                         Button("Reply", systemImage: "arrowshape.turn.up.left", action: reply)
                     }

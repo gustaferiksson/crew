@@ -51,6 +51,34 @@ struct ChatScreen: View {
         #endif
     }
 
+    private var actions: ChatActions {
+        ChatActions(
+        send: { session?.send($0, attachments: $1, mentioning: $2, mode: $3) },
+        sendHidden: { session?.sendHidden($0) },
+        completePath: { await session?.completePath($0) ?? [] },
+        stop: { session?.stop() },
+        transcribe: transcribe,
+        openPersona: { showsBot.toggle() },
+        changeModel: { changeModel(to: $0) },
+        respond: { session?.respond(to: $0, with: $1, reason: $2) },
+        unqueue: { session?.unqueue($0) },
+        answer: { session?.answer($0, with: $1) },
+        retryPayment: { session?.retryPayment($0) },
+        expirePayment: { session?.expirePayment($0) },
+        dismissPaymentNotice: { session?.dismissEndedPayment() },
+        addShop: { addingShop = $0 },
+        dismissShopOffer: { session?.dismissedOffer = session?.transcript.turns.last?.id },
+        loadEarlier: { session?.loadEarlier() },
+        react: react,
+        openTeammate: openTeammate,
+        dismissDelivery: { dismissedDeliveries.dismiss($0) }
+        )
+    }
+
+    private func react(_ id: Turn.ID, _ side: ReactionSide, _ emoji: String?) {
+        session?.react(emoji, on: side, in: id)
+    }
+
     private func seedLoadedCache() {
         guard let seed = bots.cachedTranscript(of: live) else { return }
         session?.seed(seed)
@@ -85,26 +113,7 @@ struct ChatScreen: View {
             teammates: waits.visible(excluding: dismissedDeliveries),
             teammatesAreStale: waits.isStale,
             presentation: Snapshot.requested == .layoutInspector ? ChatPresentation(scrollTarget: "t1") : Snapshot.requested == .readme ? ChatPresentation(expandedCards: ["pancakes"]) : ChatPresentation(),
-            actions: ChatActions(
-                send: { session?.send($0, attachments: $1, mentioning: $2, mode: $3) },
-                sendHidden: { session?.sendHidden($0) },
-                completePath: { await session?.completePath($0) ?? [] },
-                stop: { session?.stop() },
-                transcribe: transcribe,
-                openPersona: { showsBot.toggle() },
-                changeModel: { changeModel(to: $0) },
-                respond: { session?.respond(to: $0, with: $1, reason: $2) },
-                unqueue: { session?.unqueue($0) },
-                answer: { session?.answer($0, with: $1) },
-                retryPayment: { session?.retryPayment($0) },
-                expirePayment: { session?.expirePayment($0) },
-                dismissPaymentNotice: { session?.dismissEndedPayment() },
-                addShop: { addingShop = $0 },
-                dismissShopOffer: { session?.dismissedOffer = session?.transcript.turns.last?.id },
-                loadEarlier: { session?.loadEarlier() },
-                openTeammate: openTeammate,
-                dismissDelivery: { dismissedDeliveries.dismiss($0) }
-            )
+            actions: actions
         )
         .environment(\.chatSession, session)
         .environment(\.attachmentSource, session)

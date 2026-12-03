@@ -236,6 +236,7 @@ nonisolated final class ReplyRuleBlock: NSTextBlock {
 final class ReplyTextView: NSTextView {
     var source = ""
     var reply: (() -> Void)?
+    var reaction: ReactionTarget?
 
     static func make() -> ReplyTextView {
         let view = ReplyTextView(usingTextLayoutManager: false)
@@ -308,7 +309,26 @@ final class ReplyTextView: NSTextView {
             item.image = NSImage(systemSymbolName: "arrowshape.turn.up.left", accessibilityDescription: nil)
             menu.insertItem(item, at: 0)
         }
+        if let reaction {
+            let picker = NSMenu()
+            for emoji in Reaction.palette {
+                let item = NSMenuItem(title: emoji, action: #selector(react(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = emoji
+                item.state = reaction.mine == emoji ? .on : .off
+                picker.addItem(item)
+            }
+            let item = NSMenuItem(title: String(localized: "React"), action: nil, keyEquivalent: "")
+            item.image = NSImage(systemSymbolName: "face.smiling", accessibilityDescription: nil)
+            item.submenu = picker
+            menu.insertItem(item, at: 0)
+        }
         return menu
+    }
+
+    @objc private func react(_ item: NSMenuItem) {
+        guard let emoji = item.representedObject as? String else { return }
+        reaction?.react(reaction?.mine == emoji ? nil : emoji)
     }
 
     @objc private func replyToMessage() {
@@ -348,6 +368,7 @@ struct ReplySegmentText: NSViewRepresentable {
     let offset: Int
 
     @Environment(\.replyTarget) private var replyTarget
+    @Environment(\.reactionTarget) private var reactionTarget
     @Environment(\.chatActions) private var latest
 
     final class Coordinator {
@@ -364,6 +385,7 @@ struct ReplySegmentText: NSViewRepresentable {
 
     func updateNSView(_ view: ReplyTextView, context: Context) {
         view.reply = replyTarget.flatMap { id in latest?.actions.reply == nil ? nil : { [latest] in latest?.actions.reply?(id) } }
+        view.reaction = reactionTarget
         let coordinator = context.coordinator
         guard coordinator.source != source || coordinator.offset != offset else { return }
         view.show(text)

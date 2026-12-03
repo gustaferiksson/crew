@@ -100,4 +100,24 @@ nonisolated private func recordedRows(copies: Int) throws -> [[String: Any]] {
         let whole = Transcript(history: try decoder.decode([HistoryRow].self, from: ChatStub.rows.withLock { $0 })).visible.turns.map(\.id)
         #expect(chat.visible.turns.map(\.id) == whole, "the start of the chat differs from the whole history")
     }
+
+    @Test func aCompactedChatPagesBackToItsStartWhereRowIDsAndTimesDisagree() async throws {
+        let page = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures.appending(path: "chat.marlow-compacted.rows.json"))) as? [String: Any]
+        let rows = page?["messages"] as? [[String: Any]] ?? []
+        ChatStub.rows.withLock { $0 = (try? JSONSerialization.data(withJSONObject: rows)) ?? Data() }
+        ChatStub.requests.withLock { $0 = [] }
+        ChatStub.fails.withLock { $0 = false }
+        let gateway = Gateway(server: URL(string: "https://hermes.invalid")!, urlSession: ChatStub.session) { throw CancellationError() }
+        let chat = ChatSession(bot: bot, gateway: gateway, urlSession: ChatStub.session)
+
+        chat.sync(to: ReadPosition(session: "s", messages: 350))
+        try await settled(chat) { !chat.visible.turns.isEmpty }
+        for _ in 0..<15 where chat.earlier != .complete {
+            chat.loadEarlier()
+            try await settled(chat) { chat.earlier != .loading }
+        }
+        #expect(chat.earlier == .complete, "paging stalled with older rows still on the server")
+        let own = ["1159", "1161", "1204", "1226"]
+        #expect(own.allSatisfy { id in chat.visible.turns.contains { $0.id == id } }, "the conversation's own messages never loaded above the agent exchanges")
+    }
 }

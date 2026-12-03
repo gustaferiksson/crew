@@ -28,8 +28,8 @@ struct HistoryPages {
     }
 
     mutating func prepend(older page: [HistoryRow]) {
-        let oldest = rows.first?.id ?? .max
-        rows = page.filter { $0.id < oldest }.sorted { $0.id < $1.id } + rows
+        let held = Set(rows.map(\.id))
+        rows = (page.filter { !held.contains($0.id) } + rows).sorted { $0.id < $1.id }
         reachedStart = page.count < size
     }
 }

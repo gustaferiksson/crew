@@ -136,6 +136,10 @@ struct ChatScreen: View {
             guard let gateway = connection.gateway, scenePhase == .active, Snapshot.requested == nil else { return }
             await waits.run(profile: bot.name, dismissed: dismissedDeliveries, via: gateway)
         }
+        .task(id: [connection.gateway.map { "\(ObjectIdentifier($0))" }, scenePhase == .active ? "active" : "inactive"]) {
+            guard scenePhase == .active, Snapshot.requested == nil else { return }
+            await session?.watchSubagents()
+        }
         .task(id: connection.state == .connected) {
             showsOffline = false
             guard connection.state != .connected else { return }

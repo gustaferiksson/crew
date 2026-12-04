@@ -248,7 +248,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
 
     private var composerPhase: Composer.Phase {
         if let offlineReason { return .offline(reason: offlineReason) }
-        return transcript.turns.last { $0.pending == nil && $0.id != Turn.busyElsewhereID }?.status == .streaming ? .running : .idle
+        return transcript.turns.last { $0.pending == nil && !$0.isPlaceholder }?.status == .streaming ? .running : .idle
     }
 
     var body: some View {
@@ -289,7 +289,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
             speaker: speaker,
             speakerPhoto: speaker.flatMap { bots.photos[$0.id] },
             failureTarget: turn.deliveryFailure.flatMap { failure in bots.bots.first { $0.name == failure.target }?.title },
-            activity: turn.status == .streaming ? activity : nil,
+            activity: turn.subagentGoal ?? (turn.status == .streaming ? activity : nil),
             reveal: reveal,
             timestampWidth: timestampWidth,
             mentionable: mentionable,
@@ -726,7 +726,7 @@ struct TurnView: View {
                         .modifier(Timestamp(date: turn.startedAt, reveal: reveal, width: timestampWidth))
                 }
                 if !turn.work.isEmpty || turn.status == .streaming {
-                    WorkLog(turn: turn, activity: activity, isExpanded: isExpanded, expandedWork: expandedWork, expandedRuns: expandedRuns, stop: canStop && turn.status == .streaming && turn.agentMessage == nil && turn.id != Turn.busyElsewhereID ? { latest?.actions.stop() } : nil)
+                    WorkLog(turn: turn, activity: activity, isExpanded: isExpanded, expandedWork: expandedWork, expandedRuns: expandedRuns, stop: canStop && turn.status == .streaming && turn.agentMessage == nil && !turn.isPlaceholder ? { latest?.actions.stop() } : nil)
                         .modifier(Timestamp(date: turn.startedAt, reveal: reveal, width: timestampWidth))
                 }
                 ForEach(Array(turn.paymentReceipts.enumerated()), id: \.offset) { _, receipt in

@@ -65,6 +65,8 @@ nonisolated enum ReactionSide: Sendable {
 nonisolated extension Turn {
     static let busyElsewhereID = "busy-elsewhere"
 
+    var isPlaceholder: Bool { id == Turn.busyElsewhereID || id == Turn.subagentsID }
+
     var hasSilentReply: Bool {
         ["[silent]", "silent", "no_reply", "no reply", "(empty)"].contains(reply.trimmingCharacters(in: .whitespacesAndNewlines).lowercased())
     }

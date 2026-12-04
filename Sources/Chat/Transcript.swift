@@ -737,7 +737,9 @@ extension Transcript {
 
 extension Prompt {
     nonisolated init(raw stored: String, sentAt: Date) {
-        let raw = stored.replacing(/(?i)<memory-context>.*?(?:<\/memory-context>|$)/.dotMatchesNewlines(), with: "")
+        let raw = stored
+            .replacing(/(?i)<memory-context>.*?(?:<\/memory-context>|$)/.dotMatchesNewlines(), with: "")
+            .replacing(/(?:^|\s)\[System: This conversation is now being answered on a different interface: .*/.dotMatchesNewlines(), with: "")
         if let skill = raw.prefixMatch(of: /\[IMPORTANT: The user has invoked the "\/?([^"]+)"/)?.1 {
             let marker = "The user has provided the following instruction alongside the skill invocation: "
             let instruction = raw.ranges(of: marker).last.map { String(raw[$0.upperBound...]).components(separatedBy: "\n\n[Runtime note:")[0] } ?? ""

@@ -569,25 +569,49 @@ struct BotsView: View {
     private var favourites: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 12) {
             ForEach(store.favourites) { bot in
+                let tile = FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: selection == bot.id)
+                #if os(iOS)
+                Menu {
+                    menu(for: bot)
+                } label: {
+                    tile
+                } primaryAction: {
+                    selection = bot.id
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                #else
                 Button {
                     selection = bot.id
                 } label: {
-                    FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: selection == bot.id)
+                    tile
                 }
                 .buttonStyle(.plain)
-                #if os(macOS)
                 .simultaneousGesture(TapGesture(count: 2).onEnded { openWindow(value: bot.id) })
-                #endif
                 .contextMenu { menu(for: bot) }
+                #endif
             }
             ForEach(layout.pinned(groups.rooms)) { room in
+                let tile = FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: selection == room.selectionID)
+                #if os(iOS)
+                Menu {
+                    menu(for: room)
+                } label: {
+                    tile
+                } primaryAction: {
+                    selection = room.selectionID
+                }
+                .menuStyle(.button)
+                .buttonStyle(.plain)
+                #else
                 Button {
                     selection = room.selectionID
                 } label: {
-                    FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: selection == room.selectionID)
+                    tile
                 }
                 .buttonStyle(.plain)
                 .contextMenu { menu(for: room) }
+                #endif
             }
         }
         .padding(.vertical, 8)

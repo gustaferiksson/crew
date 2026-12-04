@@ -49,6 +49,15 @@ private func imageMemoryRows(caption: String = imageOnlyPrompt) throws -> [Histo
     #expect(Prompt(raw: "Plan my week\n<memory-context>\n[System note: cut off", sentAt: .now).text == "Plan my week")
 }
 
+@Test func surfaceSwitchNoteStaysOutOfThePrompt() {
+    let note = "[System: This conversation is now being answered on a different interface: tui — any earlier interface guidance in this conversation is superseded — follow the interface section in the system prompt above for formatting, file delivery and any interface-specific capability.]"
+    let inert = "[System: These tools stay listed for this conversation (dropping them would discard the cached request prefix) but were not loaded for this interface — expect a call to one of them to fail: focus_pane.]"
+    #expect(Prompt(raw: "Plan my week\n" + note, sentAt: .now).text == "Plan my week")
+    #expect(Prompt(raw: "Plan my week\n\n" + note + "\n" + inert, sentAt: .now).text == "Plan my week")
+    #expect(Prompt(raw: "Plan my week " + note, sentAt: .now).text == "Plan my week")
+    #expect(Prompt(raw: "Plan my week [System: is a tag]", sentAt: .now).text == "Plan my week [System: is a tag]")
+}
+
 @Test func serverPreviewFallbackDropsTheMemoryContext() throws {
     let stored = try #require(imageMemoryRows().first?.content)
     let memory = try #require(stored.firstRange(of: "<memory-context>")).lowerBound

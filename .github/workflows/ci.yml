@@ -141,6 +141,7 @@ jobs:
         run: pip install --require-hashes --no-deps -r requirements-ci.txt
 
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        if: needs.changes.outputs.plugin == 'true'
         with:
           repository: NousResearch/hermes-agent
           ref: 8fc0374447313e276f6b9a2764bfc750190c966a # v0.23.4
@@ -156,6 +157,7 @@ jobs:
             tools
 
       - name: Test
+        if: needs.changes.outputs.plugin == 'true'
         env:
           CREW_PUSH_HERMES_PINNED: ${{ github.workspace }}/hermes-agent
         run: python -m pytest -q -rs

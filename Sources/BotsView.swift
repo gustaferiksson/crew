@@ -200,6 +200,10 @@ struct BotsView: View {
         }
     }
 
+    private var showsFavourites: Bool {
+        query.isEmpty && !showsActiveOnly && !(store.favourites.isEmpty && layout.pinned(groups.rooms).isEmpty)
+    }
+
     private var isStrip: Bool {
         isNarrow && !showsBot
     }
@@ -212,6 +216,11 @@ struct BotsView: View {
                     .scrollIndicators(.never)
             } else {
                 sidebarList
+                    .safeAreaBar(edge: .top) {
+                        if showsFavourites {
+                            favourites
+                        }
+                    }
                     .searchable(text: $query, placement: .sidebar, prompt: "Search")
             }
         }
@@ -271,9 +280,6 @@ struct BotsView: View {
                 }
                 .listSectionSeparator(.hidden, edges: .top)
             } else if query.isEmpty {
-                if !store.favourites.isEmpty || !layout.pinned(groups.rooms).isEmpty {
-                    favourites
-                }
                 ForEach(sections) { section in
                     Section {
                         ForEach(rows(in: section)) { row in
@@ -569,57 +575,35 @@ struct BotsView: View {
     private var favourites: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 12) {
             ForEach(store.favourites) { bot in
-                let tile = FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: selection == bot.id)
-                #if os(iOS)
-                Menu {
-                    menu(for: bot)
-                } label: {
-                    tile
-                } primaryAction: {
-                    selection = bot.id
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                #else
                 Button {
                     selection = bot.id
                 } label: {
-                    tile
+                    FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: selection == bot.id)
                 }
                 .buttonStyle(.plain)
+                #if os(macOS)
                 .simultaneousGesture(TapGesture(count: 2).onEnded { openWindow(value: bot.id) })
-                .contextMenu { menu(for: bot) }
                 #endif
+                #if os(iOS)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
+                #endif
+                .contextMenu { menu(for: bot) }
             }
             ForEach(layout.pinned(groups.rooms)) { room in
-                let tile = FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: selection == room.selectionID)
-                #if os(iOS)
-                Menu {
-                    menu(for: room)
-                } label: {
-                    tile
-                } primaryAction: {
-                    selection = room.selectionID
-                }
-                .menuStyle(.button)
-                .buttonStyle(.plain)
-                #else
                 Button {
                     selection = room.selectionID
                 } label: {
-                    tile
+                    FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: selection == room.selectionID)
                 }
                 .buttonStyle(.plain)
-                .contextMenu { menu(for: room) }
+                #if os(iOS)
+                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
                 #endif
+                .contextMenu { menu(for: room) }
             }
         }
+        .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .listRowSeparator(.hidden)
-        .listSectionSeparator(.hidden)
-        .listRowBackground(Color.clear)
-        .listRowInsets(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
-        .selectionDisabled()
     }
 
     private func row(for bot: Bot) -> some View {

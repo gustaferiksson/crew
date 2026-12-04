@@ -311,6 +311,7 @@ nonisolated private struct ConfigureMeta<Meta: Encodable & Sendable>: Encodable,
 final class BotStore {
     private(set) var bots: [Bot]
     private(set) var statuses: [Bot.ID: BotStatus]
+    private(set) var liveStatuses: [Bot.ID: BotStatus] = [:]
     private(set) var isLoaded: Bool
     private(set) var photos: [Bot.ID: Image]
     private(set) var previews: [Bot.ID: LastMessage] = [:]
@@ -327,6 +328,9 @@ final class BotStore {
     private var previewPositions: [Bot.ID: ReadPosition] = [:]
     private var quietTails: [Bot.ID: (position: ReadPosition, rows: Int)] = [:]
     private var liveSessions: [LiveSession] = []
+    private var delegating: Set<Bot.ID> = []
+    private var lastRosterRead = Date.distantPast
+    private var supportsSubagents = true
     private var waitingKinds: [RuntimeSessionID: WaitingKind] = [:]
     private var seenActivity: [Bot.ID: ReadPosition] = [:]
     private var firstSeenActivity: [Bot.ID: ReadPosition] = [:]
@@ -418,6 +422,7 @@ final class BotStore {
     func run(_ gateway: Gateway, urlSession: URLSession) async {
         self.gateway = gateway
         self.urlSession = urlSession
+        supportsSubagents = true
         let events = gateway.events()
         let requests = gateway.serverRequests()
         if await gateway.status == .connected { await reload(gateway) }
@@ -589,6 +594,8 @@ final class BotStore {
         quietTails = [:]
         cachedChats = [:]
         liveSessions = []
+        delegating = []
+        liveStatuses = [:]
         waitingKinds = [:]
         for write in readWrites.values { write.cancel() }
         readWrites = [:]
@@ -817,7 +824,46 @@ final class BotStore {
         guard let list = try? await gateway.call("session.active_list", [String: String](), as: ActiveList.self) else { return }
         let wasBusy = statuses.values.contains { $0 != .unread }
         apply(live: list.sessions)
+        await pollSubagents(gateway)
         if wasBusy && !statuses.values.contains(where: { $0 != .unread }) { scheduleReload(gateway) }
+    }
+
+    private func pollSubagents(_ gateway: Gateway) async {
+        guard supportsSubagents else { return }
+        let all = Date.now.timeIntervalSince(lastRosterRead) >= 10
+        let targets = all ? bots : bots.filter { delegating.contains($0.id) }
+        guard !targets.isEmpty else { return }
+        if all { lastRosterRead = .now }
+        let reads = await withTaskGroup(of: (id: Bot.ID, delegating: Bool?, unsupported: Bool).self) { group in
+            for bot in targets {
+                group.addTask {
+                    do {
+                        let roster = try await gateway.call("subagent.roster", ["profile": bot.name], as: SubagentRoster.self)
+                        return (bot.id, bot.isDelegating(in: roster), false)
+                    } catch GatewayError.rpc(let code, let message) where code == -32601 || message.lowercased().contains("method not found") {
+                        return (bot.id, nil, true)
+                    } catch {
+                        return (bot.id, nil, false)
+                    }
+                }
+            }
+            var answers: [(id: Bot.ID, delegating: Bool?, unsupported: Bool)] = []
+            for await answer in group { answers.append(answer) }
+            return answers
+        }
+        var found = delegating
+        for read in reads {
+            if read.unsupported { supportsSubagents = false }
+            guard let isDelegating = read.delegating else { continue }
+            if isDelegating { found.insert(read.id) } else { found.remove(read.id) }
+        }
+        apply(delegating: found)
+    }
+
+    func apply(delegating ids: Set<Bot.ID>) {
+        guard ids != delegating else { return }
+        delegating = ids
+        updateStatuses()
     }
 
     func apply(live sessions: [LiveSession]) {
@@ -853,6 +899,9 @@ final class BotStore {
             guard let matched = owners[session.sessionKey], matched.count == 1, let id = matched.first, let status = BotStatus(live: session.status, waiting: waitingKinds[session.id]) else { continue }
             result[id] = status
         }
-        if statuses != result { statuses = result }
+        if liveStatuses != result { liveStatuses = result }
+        var shown = result
+        for id in delegating where result[id]?.isBusy != true && bots.contains(where: { $0.id == id }) { shown[id] = .working }
+        if statuses != shown { statuses = shown }
     }
 }

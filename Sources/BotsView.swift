@@ -28,9 +28,6 @@ struct BotsView: View {
     @State private var showsModelForAll = false
     #endif
     @State private var selection = Snapshot.requested?.selectedBot
-    @State private var pinnedHeight = 0.0
-    @State private var pinnedTop = 0.0
-    @State private var sidebarTop = 0.0
     @State private var query = Snapshot.requested?.searchQuery ?? ""
     @State private var search = MessageSearch(fixture: Snapshot.requested?.searchHits)
     @State private var searchAttempt = 0
@@ -218,16 +215,13 @@ struct BotsView: View {
                     .frame(width: stripWidth)
                     .scrollIndicators(.never)
             } else {
-                ZStack(alignment: .top) {
-                    sidebarList
-                    if showsFavourites {
-                        Color.clear
-                            .overlay(alignment: .top) { favourites }
-                            .clipped()
+                sidebarList
+                    .safeAreaBar(edge: .top) {
+                        if showsFavourites {
+                            favourites
+                        }
                     }
-                }
-                .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { sidebarTop = $0 }
-                .searchable(text: $query, placement: .sidebar, prompt: "Search")
+                    .searchable(text: $query, placement: .sidebar, prompt: "Search")
             }
         }
         .frame(maxWidth: .infinity)
@@ -286,16 +280,6 @@ struct BotsView: View {
                 }
                 .listSectionSeparator(.hidden, edges: .top)
             } else if query.isEmpty {
-                if showsFavourites {
-                    Color.clear
-                        .frame(height: pinnedHeight)
-                        .onGeometryChange(for: Double.self) { $0.frame(in: .global).minY } action: { pinnedTop = $0 }
-                        .listRowInsets(EdgeInsets())
-                        .listRowSeparator(.hidden)
-                        .listRowBackground(Color.clear)
-                        .selectionDisabled()
-                        .accessibilityHidden(true)
-                }
                 ForEach(sections) { section in
                     Section {
                         ForEach(rows(in: section)) { row in
@@ -620,8 +604,6 @@ struct BotsView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .onGeometryChange(for: Double.self) { $0.size.height } action: { pinnedHeight = $0 }
-        .offset(y: pinnedTop - sidebarTop)
     }
 
     private func row(for bot: Bot) -> some View {

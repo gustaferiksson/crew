@@ -18,6 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       app: ${{ steps.diff.outputs.app }}
+      plugin: ${{ steps.diff.outputs.plugin }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -32,6 +33,11 @@ jobs:
             echo "app=true" >> "$GITHUB_OUTPUT"
           else
             echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+          if [ "${{ github.event_name }}" = push ] || echo "$files" | grep -qE '^(server/crew-push|Tests/fixtures|\.github)/'; then
+            echo "plugin=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "plugin=false" >> "$GITHUB_OUTPUT"
           fi
           cat "$GITHUB_OUTPUT"
 
@@ -92,6 +98,7 @@ jobs:
 
   plugin:
     name: crew-push tests
+    needs: changes
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -130,7 +137,8 @@ jobs:
         run: scripts/lint-ui.sh
 
       - name: Install test dependencies
-        run: pip install pytest httpx h2 'PyJWT[crypto]' fastapi
+        if: needs.changes.outputs.plugin == 'true'
+        run: pip install --require-hashes --no-deps -r requirements-ci.txt
 
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:

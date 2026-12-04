@@ -1,0 +1,6 @@
+pytest
+httpx
+h2
+PyJWT[crypto]
+fastapi
+opentelemetry-api<1.46

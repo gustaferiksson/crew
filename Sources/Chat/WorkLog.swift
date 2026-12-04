@@ -145,7 +145,7 @@ struct WorkLog: View {
                         }
                 } else if isLive {
                     TimelineView(.periodic(from: turn.startedAt, by: 1)) { context in
-                        Text("Working for \(Duration.seconds(Int(context.date.timeIntervalSince(turn.startedAt))).formatted(elapsedStyle))")
+                        liveTitle(Duration.seconds(Int(context.date.timeIntervalSince(turn.startedAt))).formatted(elapsedStyle))
                             .monospacedDigit()
                     }
                     .fixedSize()
@@ -169,6 +169,16 @@ struct WorkLog: View {
         }
         .buttonStyle(.plain)
         .accessibilityValue(turn.work.isEmpty && turn.agentMessage == nil ? "" : isExpanded ? String(localized: "Expanded") : String(localized: "Collapsed"))
+    }
+
+    @ViewBuilder private func liveTitle(_ elapsed: String) -> some View {
+        if turn.id != Turn.subagentsID {
+            Text("Working for \(elapsed)")
+        } else if turn.work.count == 1 {
+            Text("Subagent working for \(elapsed)")
+        } else {
+            Text("\(turn.work.count) subagents working for \(elapsed)")
+        }
     }
 
     private func runToggle(_ title: String, systemImage: String, runID: String) -> some View {

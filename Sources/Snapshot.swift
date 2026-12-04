@@ -44,6 +44,7 @@ enum Snapshot: String {
     case chatSteerTaken = "chat-steer-taken"
     case chatWaiting = "chat-waiting"
     case chatBusyElsewhere = "chat-busy-elsewhere"
+    case chatSubagentWorking = "chat-subagent-working"
     case chatTeammateWaits = "chat-teammate-waits"
     case chatTeammateWaitsFailed = "chat-teammate-waits-failed"
     case chatMentionPeek = "chat-mention-peek"

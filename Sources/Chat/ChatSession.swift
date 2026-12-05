@@ -632,7 +632,9 @@ final class ChatSession: AttachmentSource {
             guard first != "\u{2139}" else { return }
             let kind = if case .object(let object) = event.payload { object["kind"] } else { JSONValue?.none }
             guard kind != .string("warn"), first != "\u{26A0}" else { return transcript.warn(payload.text ?? "") }
-            statusLine = payload.text
+            let text = payload.text
+            let leadsWithEmoji = text?.first.map { $0.unicodeScalars.first?.properties.isEmojiPresentation == true || $0.unicodeScalars.contains("\u{FE0F}") } == true
+            statusLine = leadsWithEmoji ? text?.dropFirst().drop(while: \.isWhitespace).description : text
             return
         }
         if type == "tool.generating" {

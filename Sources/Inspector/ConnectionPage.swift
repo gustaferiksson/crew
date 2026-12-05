@@ -133,7 +133,7 @@ struct ConnectionPage: View {
                         .foregroundStyle(.red)
                 }
             }
-            if let chat = chats.sessions[bot.id], chat.canReloadMCP {
+            if let chat = chats.sessions[bot.id], chat.runtime != nil {
                 Section {
                     Button("Apply to Open Chat") { apply(to: chat) }
                         .disabled(!isOnline || isApplying)
@@ -174,6 +174,7 @@ struct ConnectionPage: View {
             }
         }
         .formStyle(.grouped)
+        .onChange(of: name) { applied = nil }
         .navigationDestination(isPresented: $isAddingToBots) {
             AddToBotsPage(bot: bot, server: server)
         }

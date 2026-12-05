@@ -6,5 +6,9 @@
  "reloaded": {
   "status": "reloaded",
   "loaded_rev": "1aa718793775"
+ },
+ "reloaded_while_streaming": {
+  "status": "reloaded",
+  "loaded_rev": "1aa718793775"
  }
 }

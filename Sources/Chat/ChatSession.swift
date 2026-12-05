@@ -35,7 +35,7 @@ final class ChatSession: AttachmentSource {
     private let gateway: Gateway
     private let urlSession: URLSession
     private var stored: StoredSessionID?
-    private var runtime: RuntimeSessionID?
+    private(set) var runtime: RuntimeSessionID?
     private var epoch: String?
     private var appliedSeq = 0
     private var todoRevision = -1
@@ -464,10 +464,6 @@ final class ChatSession: AttachmentSource {
             transcript.finishCommand(id, output: nil, failure: "usage: /reload [mcp|skills]")
         }
         submitQueued()
-    }
-
-    var canReloadMCP: Bool {
-        runtime != nil
     }
 
     func reloadMCP() async throws -> String {

@@ -37,17 +37,17 @@ struct ServiceReview: View {
                 }
             }
             Section {
-                ForEach(service.reads, id: \.self) { toolRow($0, asksEveryTime: false) }
-                ForEach(service.writes, id: \.self) { toolRow($0, asksEveryTime: true) }
+                ForEach(service.reads + service.writes, id: \.self, content: toolRow)
             } header: {
                 Text("What \(bot.title) can do")
             } footer: {
-                Text("Hermes asks you before every change and shows it as an approval card in the chat.")
+                Text("Tools you switch on that may change things ask for your approval in the chat first.")
             }
+            let scopes = service.scopes(for: tools)
             Section {
-                ForEach(service.scopes, id: \.url) { Text($0.words) }
+                ForEach(scopes, id: \.url) { Text($0.words) }
                 DisclosureGroup("Scope Addresses") {
-                    ForEach(service.scopes, id: \.url) { scope in
+                    ForEach(scopes, id: \.url) { scope in
                         Text(scope.url)
                             .font(.footnote.monospaced())
                             .textSelection(.enabled)
@@ -65,7 +65,7 @@ struct ServiceReview: View {
                         Text(failure)
                             .foregroundStyle(.red)
                     }
-                    Text("Only \(bot.title) gets this. Other bots are unchanged.")
+                    Text("Only \(bot.title) gets this. Other bots are unchanged. It shows Needs Sign-In until you sign in.")
                 }
             }
         }
@@ -87,12 +87,12 @@ struct ServiceReview: View {
         }
     }
 
-    private func toolRow(_ tool: String, asksEveryTime: Bool) -> some View {
+    private func toolRow(_ tool: String) -> some View {
         Toggle(isOn: Binding(get: { tools.contains(tool) }, set: { if $0 { tools.insert(tool) } else { tools.remove(tool) } })) {
             Text(tool)
                 .lineLimit(1)
                 .truncationMode(.middle)
-            if asksEveryTime {
+            if tools.contains(tool), service.writes.contains(tool) {
                 Text("Asks you every time")
             }
         }

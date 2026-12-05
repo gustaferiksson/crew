@@ -7,6 +7,7 @@ final class RoomLayout {
 
     struct Entry: Codable, Equatable {
         var pinned = false
+        var order: Int?
         var section: SectionTag?
     }
 
@@ -32,11 +33,24 @@ final class RoomLayout {
     }
 
     func pinned(_ rooms: [Room]) -> [Room] {
-        rooms.filter(isPinned).sorted { $0.updatedAt > $1.updatedAt }
+        rooms.filter(isPinned).sorted { (entries[$0.id]?.order ?? .max, $1.updatedAt) < (entries[$1.id]?.order ?? .max, $0.updatedAt) }
     }
 
     func togglePin(_ room: Room) {
-        update(room.id) { $0.pinned.toggle() }
+        update(room.id) {
+            $0.pinned.toggle()
+            $0.order = nil
+        }
+    }
+
+    func movePinned(_ room: Room, to target: Room, in rooms: [Room]) {
+        var order = pinned(rooms)
+        guard let from = order.firstIndex(where: { $0.id == room.id }), let to = order.firstIndex(where: { $0.id == target.id }), from != to else { return }
+
+        order.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+        for (index, pinnedRoom) in order.enumerated() {
+            update(pinnedRoom.id) { $0.order = index }
+        }
     }
 
     func move(_ room: Room, to section: SectionTag?) {

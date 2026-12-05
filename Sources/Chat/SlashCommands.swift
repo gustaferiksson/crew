@@ -40,7 +40,7 @@ nonisolated struct SlashCatalog: Decodable, Sendable {
         commands = try container.decode([[String]].self, forKey: .pairs).compactMap { pair in
             guard pair.count == 2, !["/branch", "/resume"].contains(pair[0]) else { return nil }
             if skills[pair[0]] != nil { return SlashCommand(name: pair[0], summary: pair[1], isSkill: true) }
-            guard builtIns[pair[0]].map({ $0.desktop == nil }) == true else { return nil }
+            guard builtIns[pair[0]].map({ $0.desktop == nil || pair[0] == "/reload" }) == true else { return nil }
             return SlashCommand(name: pair[0], summary: pair[1])
         }
     }

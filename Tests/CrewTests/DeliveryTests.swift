@@ -150,3 +150,36 @@ private let peerRows = #"""
     #expect(BotStatus(live: "working", waiting: nil) == .working)
     #expect(BotStatus(live: "waiting", waiting: .approval) == .waiting(.approval))
 }
+
+private func recordedRows(_ name: String) throws -> [HistoryRow] {
+    let url = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "fixtures/scenarios/dm-delivery/\(name).history.json")
+    let decoder = JSONDecoder()
+    decoder.keyDecodingStrategy = .convertFromSnakeCase
+    return try decoder.decode([HistoryRow].self, from: Data(contentsOf: url))
+}
+
+@Test func senderShowsTheExchangeWhenHermesDeliversWithDmDeliveryPy() throws {
+    let visible = Transcript(history: try recordedRows("default")).visible
+    #expect(visible.turns.compactMap(\.notice).isEmpty)
+    #expect(visible.turns.map(\.id) == ["1800", "1808", "1810", "1812", "1816"])
+    #expect(visible.turns[0].work.contains { if case .tool(let call) = $0.kind { call.name == "message_agent" } else { false } })
+    #expect(visible.turns[2].reply.hasPrefix("Emil checked the backlog"))
+    #expect(visible.turns[4].reply.hasPrefix("Emil filed"))
+    #expect(visible.lastMessage?.text.hasPrefix("Emil filed") == true)
+}
+
+@Test func silentRelayFallsBackToTheRepliesInTheDeliveryNotice() throws {
+    var rows = try recordedRows("default")
+    rows.removeAll { $0.id == 1811 }
+    let visible = Transcript(history: rows).visible
+    #expect(visible.turns[2].reply.hasPrefix("@emil replied: \u{201C}Marlow, **not filed"))
+}
+
+@Test func mentionPeekReadsTheReplyFromTheDeliveryNotice() throws {
+    let transcript = Transcript(history: try recordedRows("default"))
+    guard case .replied(let reply, _)? = mentionExchange(with: "emil", from: "1800", in: transcript)?.outcome else {
+        Issue.record("no reply")
+        return
+    }
+    #expect(reply.hasPrefix("Marlow, **not filed"))
+}

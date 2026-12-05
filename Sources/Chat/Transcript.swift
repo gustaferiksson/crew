@@ -25,6 +25,7 @@ nonisolated struct Turn: Identifiable, Codable, Sendable, Equatable {
     var agentMessage: AgentMessage?
     var delivery: String?
     var deliveryFailure: DeliveryFailure?
+    var deliveryReply: String?
     var hiddenText: String?
     var work: [WorkItem] = []
     var warnings: [String] = []
@@ -245,8 +246,20 @@ nonisolated func noticeText(kind: String?, content: String) -> String? {
 }
 
 nonisolated func deliveryProcess(in content: String) -> String? {
-    guard content.hasPrefix("[IMPORTANT: Background process "), content.contains("bot_mode_dm.py --run-delivery") else { return nil }
+    guard content.hasPrefix("[IMPORTANT: Background process "), content.contains(/(?:bot_mode_dm|dm_delivery)\.py --run-delivery/) else { return nil }
     return content.firstMatch(of: /proc_[0-9a-f]+/).map { String($0.output) }
+}
+
+nonisolated func deliveryOutput(in notice: String) -> String {
+    let body = notice.firstRange(of: "\nOutput:\n").map { String(notice[$0.upperBound...]) } ?? ""
+    return (body.hasSuffix("]") ? String(body.dropLast()) : body).trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+nonisolated func deliveryReply(in notice: String) -> String? {
+    guard deliveryProcess(in: notice) != nil else { return nil }
+    let object = deliveryOutput(in: notice).split(separator: "\n").reversed().lazy.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }.first
+    guard object?["outcome"] != nil, object?["status"] as? String == "settled", let reply = object?["reply"] as? String else { return nil }
+    return reply.isEmpty ? nil : reply
 }
 
 nonisolated func mergedUserRows(in content: String) -> [String] {
@@ -270,8 +283,7 @@ nonisolated struct DeliveryFailure: Codable, Sendable, Equatable {
 nonisolated extension DeliveryFailure {
     init?(notice: String) {
         guard deliveryProcess(in: notice) != nil else { return nil }
-        let body = notice.firstRange(of: "\nOutput:\n").map { String(notice[$0.upperBound...]) } ?? ""
-        let output = (body.hasSuffix("]") ? String(body.dropLast()) : body).trimmingCharacters(in: .whitespacesAndNewlines)
+        let output = deliveryOutput(in: notice)
         let object = output.split(separator: "\n").reversed().lazy.compactMap { (try? JSONSerialization.jsonObject(with: Data($0.utf8))) as? [String: Any] }.first
         let status = object?["status"] as? String ?? ""
         let isUnconfirmed = ["ambiguous", "queued", "claimed"].contains(status) || output.contains(#/(?m)^No reply from /#)
@@ -365,6 +377,7 @@ extension Transcript {
             if !repliedLater { awaited.removeAll { $0.origin == origin?.id } }
             var followUp = turn
             followUp.deliveryFailure?.target = handle
+            if let handle, let text = turn.deliveryReply, turn.reply.isEmpty || turn.hasSilentReply { followUp.reply = "@\(handle) replied: \u{201C}\(text)\u{201D}" }
             let sent = call.flatMap { holder(shown, $0) }
             if let origin, let index = exchanges[origin.id] {
                 shown[index].work += turn.work + replyNote(turn)
@@ -433,7 +446,7 @@ extension Transcript {
                     let prompt = notice == nil && delivery == nil && kind != "hidden" ? Prompt(raw: part, sentAt: start) : nil
                     let isRoutine = notice != nil && part.hasPrefix("[Cronjob \"")
                     let hiddenText = kind == "hidden" || isRoutine ? (parts.count == 1 ? row.content ?? part : part) : nil
-                    turns.append(Turn(id: index == 0 ? String(row.id) : "\(row.id)-\(index)", prompt: prompt, notice: notice, agentMessage: AgentMessage(part), delivery: delivery, deliveryFailure: DeliveryFailure(notice: part), hiddenText: hiddenText, status: .complete, startedAt: start, finishedAt: start, isRoutine: isRoutine, promptRow: index == 0 && prompt != nil ? row.id : nil, promptReactions: index == 0 && prompt != nil ? row.displayMetadata?.reactions : nil))
+                    turns.append(Turn(id: index == 0 ? String(row.id) : "\(row.id)-\(index)", prompt: prompt, notice: notice, agentMessage: AgentMessage(part), delivery: delivery, deliveryFailure: DeliveryFailure(notice: part), deliveryReply: deliveryReply(in: part), hiddenText: hiddenText, status: .complete, startedAt: start, finishedAt: start, isRoutine: isRoutine, promptRow: index == 0 && prompt != nil ? row.id : nil, promptReactions: index == 0 && prompt != nil ? row.displayMetadata?.reactions : nil))
                 }
                 continue
             }
@@ -575,7 +588,7 @@ extension Transcript {
         let prompt = Prompt(raw: user, sentAt: date)
         let isRoutine = notice != nil && user.hasPrefix("[Cronjob \"")
         let isShown = notice == nil && delivery == nil && displayKind != "hidden" && (!prompt.text.isEmpty || !prompt.attachments.isEmpty)
-        turns.append(Turn(id: UUID().uuidString, prompt: isShown ? prompt : nil, notice: notice, agentMessage: AgentMessage(user), delivery: delivery, deliveryFailure: DeliveryFailure(notice: user), hiddenText: displayKind == "hidden" || isRoutine ? user : nil, status: .streaming, startedAt: date, isRoutine: isRoutine))
+        turns.append(Turn(id: UUID().uuidString, prompt: isShown ? prompt : nil, notice: notice, agentMessage: AgentMessage(user), delivery: delivery, deliveryFailure: DeliveryFailure(notice: user), deliveryReply: deliveryReply(in: user), hiddenText: displayKind == "hidden" || isRoutine ? user : nil, status: .streaming, startedAt: date, isRoutine: isRoutine))
     }
 
     mutating func apply(_ event: TurnEvent, at date: Date = .now) {

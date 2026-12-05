@@ -6,10 +6,17 @@ from typing import Any
 SHOPIFY_PCI = "https://checkout.pci.shopifyinc.com"
 CARD_FIELDS_BY = {SHOPIFY_PCI: "Card fields by Shopify"}
 SLOT = "data-hermes-vault-slot"
-VISIBLE_JS = (f"JSON.stringify([...document.querySelectorAll('[{SLOT}]')].filter(el => {{"
-              "const r = el.getBoundingClientRect(); return el.tabIndex >= 0 && r.width >= 8 && r.height >= 8; })"
-              f".map(el => Number(el.getAttribute('{SLOT}').split(':')[1])))")
-CLEAR_JS = f"document.querySelectorAll('[{SLOT}]').forEach(n => n.removeAttribute('{SLOT}')); 0"
+
+
+
+def visible_js(nonce: str) -> str:
+    return (f"JSON.stringify([...document.querySelectorAll('[{SLOT}-{nonce}]')].filter(el => {{"
+            "const r = el.getBoundingClientRect(); return el.tabIndex >= 0 && r.width >= 8 && r.height >= 8; })"
+            f".map(el => Number(el.getAttribute('{SLOT}-{nonce}'))))")
+
+
+def clear_js(nonce: str) -> str:
+    return f"document.querySelectorAll('[{SLOT}-{nonce}]').forEach(n => n.removeAttribute('{SLOT}-{nonce}')); 0"
 
 
 class FrameFillError(RuntimeError):
@@ -23,7 +30,7 @@ FOCUS = "el.focus(); if (document.activeElement !== el || !document.hasFocus()) 
 
 
 def slot_js(nonce: str, index: int, body: str) -> str:
-    target = json.dumps(f'[{SLOT}="{nonce}:{index}"]')
+    target = json.dumps(f'[{SLOT}-{nonce}="{index}"]')
     return (f"(() => {{ if (location.origin !== {json.dumps(SHOPIFY_PCI)}) return 'origin'; "
             f"const el = document.querySelector({target}); if (!el) return 'gone'; {body} }})()")
 
@@ -72,7 +79,7 @@ def plan(cdp: Any, sessions: list[str], nonce: str, secret: dict[str, Any]) -> l
     fills: dict[str, tuple[str, dict[str, Any]]] = {}
     for session_id in sessions:
         controls = json.loads(evaluate(cdp, session_id, build_inspection_js(nonce)) or "[]")
-        visible = set(json.loads(evaluate(cdp, session_id, VISIBLE_JS) or "[]"))
+        visible = set(json.loads(evaluate(cdp, session_id, visible_js(nonce)) or "[]"))
         shown = [raw for raw in controls if isinstance(raw, dict) and raw.get("index") in visible]
         classified = [control for control in map(classify_checkout_control, map(LoginControl.from_dict, shown))
                       if control is not None]
@@ -140,5 +147,5 @@ def fill(task_id: str, origin: str, secret: dict[str, Any]) -> list[str]:
     finally:
         for session_id in sessions:
             with suppress(Exception):
-                evaluate(cdp, session_id, CLEAR_JS)
+                evaluate(cdp, session_id, clear_js(nonce))
                 cdp.call("Target.detachFromTarget", {"sessionId": session_id})

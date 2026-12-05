@@ -437,6 +437,7 @@ final class ChatSession: AttachmentSource {
                     return submitQueued()
                 }
                 if command.name == "/new" { return try await startNewChat() }
+                if command.name == "/reload" { return try await reload(arg, command: id, on: runtime) }
                 let reply = try await gateway.call("slash.exec", ["session_id": runtime.rawValue, "command": line], as: SlashReply.self)
                 try await reload()
                 try await perform(reply, command: id)
@@ -447,6 +448,21 @@ final class ChatSession: AttachmentSource {
                 submitQueued()
             }
         }
+    }
+
+    private func reload(_ arg: String, command id: String, on runtime: RuntimeSessionID) async throws {
+        let words = arg.lowercased().split(separator: " ")
+        let session = ["session_id": JSONValue.string(runtime.rawValue)]
+        if words.first == "mcp" {
+            let reply = try await gateway.call("reload.mcp", session.merging(["confirm": .bool(true)]) { $1 }, as: SlashReply.self)
+            transcript.finishCommand(id, output: reply.message ?? "MCP servers reloaded.")
+        } else if words.first == "skills" {
+            let reply = try await gateway.call("skills.reload", session, as: SlashReply.self)
+            transcript.finishCommand(id, output: reply.output)
+        } else {
+            transcript.finishCommand(id, output: nil, failure: "usage: /reload [mcp|skills]")
+        }
+        submitQueued()
     }
 
     private func perform(_ reply: SlashReply, command id: String) async throws {

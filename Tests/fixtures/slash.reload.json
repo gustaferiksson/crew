@@ -1,0 +1,56 @@
+{
+ "catalog": {
+  "commands": {
+   "/new": {
+    "argument_mode": "text",
+    "desktop": null,
+    "slash_exec": false
+   },
+   "/reload": {
+    "argument_mode": "options",
+    "desktop": "advanced",
+    "slash_exec": false
+   },
+   "/status": {
+    "argument_mode": null,
+    "desktop": null,
+    "slash_exec": true
+   }
+  },
+  "pairs": [
+   [
+    "/new",
+    "Start a new session (fresh session ID + history) (usage: /new [name])"
+   ],
+   [
+    "/status",
+    "Show session, model, token, and context info"
+   ],
+   [
+    "/reload",
+    "Reload .env, MCP servers (mcp) or skills (skills) (usage: /reload [mcp|skills])"
+   ]
+  ],
+  "skills": {},
+  "sub": {
+   "/reload": [
+    "mcp",
+    "skills"
+   ]
+  }
+ },
+ "reload.mcp": {
+  "message": "⚠️  /reload mcp invalidates the prompt cache (next message re-sends full input tokens). Reply `/reload mcp now` to proceed, or `/reload mcp always` to proceed and silence this prompt permanently.",
+  "status": "confirm_required"
+ },
+ "skills.reload": {
+  "output": "Reloading skills...\nNo new skills detected.\n55 skill(s) available",
+  "result": {
+   "added": [],
+   "commands": 55,
+   "removed": [],
+   "total": 55,
+   "unchanged": []
+  }
+ }
+}

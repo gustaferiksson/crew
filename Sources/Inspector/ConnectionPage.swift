@@ -294,7 +294,10 @@ struct ConnectionPage: View {
     private func apply(to chat: ChatSession) {
         isApplying = true
         Task {
-            applied = await Result { try await chat.reloadMCP() }
+            applied = await Result {
+                if let server = connection.session?.server { try await syncToolList(of: store.profile, on: server, with: connection.urlSession) }
+                return try await chat.reloadMCP()
+            }
             isApplying = false
         }
     }

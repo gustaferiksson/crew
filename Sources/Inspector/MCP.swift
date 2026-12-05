@@ -288,7 +288,37 @@ nonisolated func copyConnections(_ names: Set<String>, from source: String, to p
     write.setValue("application/json", forHTTPHeaderField: "Content-Type")
     write.httpBody = try JSONEncoder().encode(JSONValue.object(["config": .object(["mcp_servers": .object(copied)])]))
     _ = try await fetch(write, with: session, as: JSONValue.self)
+    try await syncToolList(of: profile, on: server, with: session)
     return keyless.keys.sorted()
+}
+
+nonisolated func toolListWrite(for rawConfig: String, removing removed: String? = nil) throws -> Data? {
+    guard case .object(let config) = try JSONDecoder().decode(JSONValue.self, from: Data(rawConfig.utf8)),
+          case .object(let toolsets) = config["platform_toolsets"] ?? .null,
+          case .array(let current) = toolsets["cli"] ?? .null
+    else { return nil }
+
+    let servers: [String: JSONValue] = if case .object(let all) = config["mcp_servers"] ?? .null { all } else { [:] }
+    let enabled = servers.filter { _, entry in
+        if case .object(let fields) = entry { fields["enabled"] != .bool(false) } else { false }
+    }.keys.sorted()
+    let names = Set(servers.keys).union(removed.map { [$0] } ?? [])
+    let listed = Set(current.compactMap { entry in if case .string(let name) = entry, names.contains(name) { name } else { nil } })
+    guard listed != Set(enabled) else { return nil }
+
+    let kept = current.filter { entry in if case .string(let name) = entry { !names.contains(name) } else { true } }
+    let list = JSONValue.array(kept + enabled.map(JSONValue.string))
+    return try JSONEncoder().encode(JSONValue.object(["config": .object(["platform_toolsets": .object(["cli": list])])]))
+}
+
+nonisolated func syncToolList(of profile: String, removing removed: String? = nil, on server: URL, with session: URLSession) async throws {
+    guard let body = try toolListWrite(for: try await rawConfigText(of: profile, on: server, with: session), removing: removed) else { return }
+    var write = hermesRequest("api/config", on: server)
+    write.url?.append(queryItems: [URLQueryItem(name: "profile", value: profile)])
+    write.httpMethod = "PUT"
+    write.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    write.httpBody = body
+    _ = try await fetch(write, with: session, as: JSONValue.self)
 }
 
 nonisolated func rawServerEntry(_ name: String, in rawConfig: String) throws -> Substring? {
@@ -334,6 +364,7 @@ nonisolated func addConnection(_ name: String, entry: Substring, to profile: Str
         write.setValue("application/json", forHTTPHeaderField: "Content-Type")
         write.httpBody = try addingServer(name, entry: entry, to: rawConfig, profile: profile)
         _ = try await fetch(write, with: session, as: JSONValue.self)
+        try await syncToolList(of: profile, on: server, with: session)
         guard case .object(let fields) = source else { return .added }
         if fields["enabled"] == .bool(false) { return .addedOff }
         return fields["auth"] == .string("oauth") ? .needsSignIn : .added
@@ -481,6 +512,7 @@ final class BotConnections {
         busy.insert(name)
         do {
             _ = try await fetch(mcpRequest("servers/\(name)/enabled", profile: profile, method: "PUT", body: ["enabled": .bool(enabled)], on: server), with: urlSession, as: JSONValue.self)
+            try? await syncToolList(of: profile, on: server, with: urlSession)
             busy.remove(name)
             guard enabled else { return }
             tests[name] = nil
@@ -508,6 +540,7 @@ final class BotConnections {
             failures[name] = error.localizedDescription
             return
         }
+        try? await syncToolList(of: profile, removing: name, on: server, with: urlSession)
         servers?.removeAll { $0.name == name }
         tests[name] = nil
     }
@@ -587,6 +620,7 @@ final class BotConnections {
     func add(_ body: [String: JSONValue], catalog: Bool, on server: URL, with urlSession: URLSession) async throws {
         if isFixture { return requests.append("add") }
         _ = try await fetch(mcpRequest(catalog ? "catalog/install" : "servers", profile: profile, method: "POST", body: body, on: server), with: urlSession, as: JSONValue.self)
+        try? await syncToolList(of: profile, on: server, with: urlSession)
         await load(on: server, with: urlSession)
         await loadCatalog(on: server, with: urlSession)
     }

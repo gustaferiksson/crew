@@ -30,6 +30,7 @@ final class ChatSession: AttachmentSource {
     private(set) var earlier = EarlierHistory.complete
     private(set) var context: ContextUsage?
     private(set) var mcpServers: Set<String> = []
+    private var serversLoad: Task<Void, Never>?
 
     let profile: String
     private let title: String
@@ -62,8 +63,8 @@ final class ChatSession: AttachmentSource {
         self.urlSession = urlSession
     }
 
-    convenience init(fixture bot: Bot, transcript: Transcript, todos: [TodoItem], urlSession: URLSession = .shared, requests: [ServerRequest] = [], payments: [ServerRequest.ID: PaymentCardState] = [:], context: ContextUsage? = nil, runtime: RuntimeSessionID? = nil, mcpServers: Set<String> = []) {
-        self.init(bot: bot, gateway: Gateway(server: URL(filePath: "/"), urlSession: urlSession) { throw CancellationError() }, urlSession: urlSession)
+    convenience init(fixture bot: Bot, transcript: Transcript, todos: [TodoItem], urlSession: URLSession = .shared, requests: [ServerRequest] = [], payments: [ServerRequest.ID: PaymentCardState] = [:], context: ContextUsage? = nil, runtime: RuntimeSessionID? = nil, mcpServers: Set<String> = [], server: URL = URL(filePath: "/")) {
+        self.init(bot: bot, gateway: Gateway(server: server, urlSession: urlSession) { throw CancellationError() }, urlSession: urlSession)
         self.runtime = runtime
         self.transcript = transcript
         self.context = context
@@ -632,7 +633,7 @@ final class ChatSession: AttachmentSource {
         return merged
     }
 
-    private func receive(_ request: ServerRequest) async {
+    func receive(_ request: ServerRequest) async {
         guard let runtime, request.sessionID == runtime, !openRequests.contains(where: { $0.id == request.id }) else { return }
         guard PendingRequest(request) != nil else {
             try? await gateway.decline(request, code: 4404, message: "Crew can't show this request.")
@@ -640,14 +641,16 @@ final class ChatSession: AttachmentSource {
         }
         openRequests.append(request)
         if PendingRequest(request)?.isPayment == true { lookUp(request) }
-        if case .approval(let approval) = PendingRequest(request), approval.command.hasPrefix("MCP tool '") { loadMCPServers() }
+        guard case .approval(let approval) = PendingRequest(request), let target = SendApproval.target(of: approval.command), !mcpServers.contains(target.server) else { return }
+        serversLoad = serversLoad ?? Task { [weak self] in
+            await self?.loadMCPServers()
+            self?.serversLoad = nil
+        }
     }
 
-    private func loadMCPServers() {
-        Task {
-            let list = try? await fetch(mcpRequest("servers", profile: profile, on: gateway.server), with: urlSession, as: MCPServerList.self)
-            mcpServers = Set(list?.servers.map(\.name) ?? [])
-        }
+    func loadMCPServers() async {
+        guard let list = try? await fetch(mcpRequest("servers", profile: profile, on: gateway.server), with: urlSession, as: MCPServerList.self) else { return }
+        mcpServers = Set(list.servers.map(\.name))
     }
 
     private func handle(_ event: GatewayEvent) async {

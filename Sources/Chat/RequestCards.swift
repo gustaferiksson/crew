@@ -21,7 +21,7 @@ nonisolated struct ApprovalRequest: Identifiable, Sendable, Equatable {
     }
 
     func offers(_ choice: ApprovalChoice) -> Bool {
-        if send != nil { return choice == .once || choice == .deny }
+        if send != nil || SendApproval.target(of: command) != nil { return choice == .once || choice == .deny }
         if choice == .once || choice == .deny { return true }
         guard choices.contains(choice) else { return false }
         return subject == .command || (choice == .always && subject != .other)

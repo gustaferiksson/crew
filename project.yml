@@ -226,6 +226,7 @@ targets:
       - Sources/Chat/RequestCards.swift
       - Sources/Chat/SendApproval.swift
       - Sources/Chat/SendApprovalCard.swift
+      - Sources/Chat/CappedText.swift
       - Sources/Chat/Payments.swift
       - Sources/Chat/PaymentCard.swift
       - Sources/Chat/TranscriptScroll.swift

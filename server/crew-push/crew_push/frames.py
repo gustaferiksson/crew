@@ -1,10 +1,8 @@
 import json
-import logging
 import secrets
 from contextlib import suppress
 from typing import Any
 
-log = logging.getLogger("crew_push")
 SHOPIFY_PCI = "https://checkout.pci.shopifyinc.com"
 CARD_FIELDS_BY = {SHOPIFY_PCI: "Card fields by Shopify"}
 SLOT = "data-hermes-vault-slot"

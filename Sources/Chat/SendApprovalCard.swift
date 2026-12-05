@@ -109,10 +109,6 @@ struct SendApprovalCard: View {
             Text(field.label)
                 .foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 2) {
-                if shown.isEmpty {
-                    Text("None")
-                        .foregroundStyle(.secondary)
-                }
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, address in
                     Text(verbatim: address)
                         .lineLimit(1)

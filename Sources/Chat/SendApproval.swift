@@ -57,7 +57,7 @@ nonisolated struct SendApproval: Equatable, Sendable {
         let cc = Self.addresses(fields["cc"])
         let bcc = Self.addresses(fields["bcc"])
         self.recipients = arguments == nil ? [] : [Field(label: "To", values: to), Field(label: "Cc", values: cc), Field(label: "Bcc", values: bcc)]
-            .filter { $0.label == "Bcc" || !$0.values.isEmpty }
+            .filter { !$0.values.isEmpty }
         self.subject = fields["subject"].map { Self.oneLine(Self.strings($0).joined(separator: " ")) }
 
         let bodyKey = Self.bodyKeys.first { fields[$0] != nil }

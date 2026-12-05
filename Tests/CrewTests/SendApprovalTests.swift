@@ -46,7 +46,7 @@ nonisolated private final class ServersStub: URLProtocol {
 @Test func aSendToolOnAnUntrustedServerInTheBotsListShowsAsTheEmail() throws {
     let request = try shown("mcp-untrusted-send.shaped.json", servers: ["gmail"])
     let send = try #require(request.send)
-    #expect(send.recipients == [.init(label: "To", values: ["maja@example.com"]), .init(label: "Cc", values: ["anders@example.com"]), .init(label: "Bcc", values: [])])
+    #expect(send.recipients == [.init(label: "To", values: ["maja@example.com"]), .init(label: "Cc", values: ["anders@example.com"])])
     #expect(send.attachments == ["itinerary.pdf"])
     #expect(send.subject == "Lofoten itinerary")
     #expect(send.body == "Hi Maja,\n\nHere is the plan for the trip.\n\nBest,\nVera")
@@ -102,11 +102,11 @@ nonisolated private final class ServersStub: URLProtocol {
     }
 }
 
-@Test func aReplyAllShowsItsTitleWithoutASubjectAndAlwaysShowsBcc() throws {
+@Test func aReplyAllShowsItsTitleWithoutASubjectOrEmptyRecipientRows() throws {
     let send = try #require(try shown("gmail-reply.shaped.json", servers: ["gmail"]).send)
     #expect(String(localized: send.title) == "Reply all")
     #expect(send.subject == nil && send.body == "Thanks, Friday works.")
-    #expect(send.recipients == [.init(label: "Bcc", values: [])])
+    #expect(send.recipients.isEmpty)
     #expect(send.others.isEmpty)
 }
 

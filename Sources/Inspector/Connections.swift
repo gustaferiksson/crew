@@ -242,6 +242,7 @@ struct AddConnectionSheet: View {
 
     var body: some View {
         let sections = gallerySections(catalog: store.catalog ?? [], servers: store.servers ?? [], query: query)
+        let accounts = accountServices.filter { query.isEmpty || $0.title.localizedStandardContains(query) }
         NavigationStack {
             Form {
                 #if os(macOS)
@@ -252,6 +253,19 @@ struct AddConnectionSheet: View {
                     .multilineTextAlignment(.leading)
                 }
                 #endif
+                if !accounts.isEmpty {
+                    Section("Accounts") {
+                        ForEach(accounts) { service in
+                            let isAdded = store.servers?.contains { $0.name == service.name } == true
+                            NavigationLink {
+                                ServiceReview(bot: bot, service: service, store: store) { dismiss() }
+                            } label: {
+                                AccountRow(service: service, isAdded: isAdded)
+                            }
+                            .disabled(isAdded)
+                        }
+                    }
+                }
                 Section {
                     NavigationLink {
                         CustomConnectionForm(store: store) { dismiss() }
@@ -322,6 +336,31 @@ struct AddConnectionSheet: View {
         guard let server = connection.session?.server else { return }
         let urlSession = connection.urlSession
         Task { await store.loadCatalog(on: server, with: urlSession) }
+    }
+}
+
+private struct AccountRow: View {
+    let service: AccountService
+    let isAdded: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            ConnectionIcon(name: service.name)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(service.title)
+                    .lineLimit(1)
+                Text(service.summary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 8)
+            if isAdded {
+                Text("Added")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

@@ -172,7 +172,7 @@ struct InspectorFixtureScreen: View {
 
     @ViewBuilder
     private var inspector: some View {
-        if [.inspectorConnections, .addConnection, .customConnection, .githubConnection].contains(snapshot) {
+        if [.inspectorConnections, .addConnection, .customConnection, .githubConnection, .serviceReview].contains(snapshot) {
             Form { ConnectionsSection(bot: ada, store: connections, isAdding: .constant(false), opened: .constant(nil)) }
                 .formStyle(.grouped)
         } else if snapshot == .inspectorVoice {
@@ -239,6 +239,14 @@ private struct ConnectionsFixtureSheets: ViewModifier {
             .sheet(isPresented: .constant(snapshot == .githubConnection)) {
                 NavigationStack {
                     CatalogEntryForm(entry: connectionExtras[0], store: store) {}
+                }
+                #if os(macOS)
+                .frame(width: 420, height: 560)
+                #endif
+            }
+            .sheet(isPresented: .constant(snapshot == .serviceReview)) {
+                NavigationStack {
+                    ServiceReview(bot: ada, service: accountServices[0], store: store) {}
                 }
                 #if os(macOS)
                 .frame(width: 420, height: 560)

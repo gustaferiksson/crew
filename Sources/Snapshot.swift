@@ -162,6 +162,7 @@ enum Snapshot: String {
     case addConnection = "add-connection"
     case customConnection = "custom-connection"
     case githubConnection = "github-connection"
+    case serviceReview = "service-review"
     case connectionPage = "connection-page"
     case connectionPageMany = "connection-page-many"
     case connectionPageSignIn = "connection-page-sign-in"

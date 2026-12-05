@@ -1,0 +1,51 @@
+{
+ "add": {
+  "name": "gmail",
+  "ok": true,
+  "server": {
+   "args": [],
+   "auth": "oauth",
+   "command": null,
+   "enabled": true,
+   "env": [],
+   "name": "gmail",
+   "oauth_tokens_present": false,
+   "plugin": null,
+   "source": "config",
+   "tools": {
+    "include": [
+     "search_threads",
+     "get_thread",
+     "get_message",
+     "list_labels"
+    ]
+   },
+   "transport": "http",
+   "url": "https://gmailmcp.googleapis.com/mcp/v1"
+  }
+ },
+ "raw": {
+  "gmail": {
+   "auth": "oauth",
+   "oauth": {
+    "scope": "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.compose https://www.googleapis.com/auth/gmail.modify"
+   },
+   "protocol": "stateless",
+   "tools": {
+    "include": [
+     "search_threads",
+     "get_thread",
+     "get_message",
+     "list_labels"
+    ]
+   },
+   "trust": "untrusted",
+   "url": "https://gmailmcp.googleapis.com/mcp/v1"
+  }
+ },
+ "test": {
+  "error": "MCP OAuth for 'gmail': non-interactive environment and no cached tokens found. Run `hermes mcp login gmail` interactively first to complete initial authorization.",
+  "ok": false,
+  "tools": []
+ }
+}

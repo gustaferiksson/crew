@@ -602,6 +602,12 @@ final class BotConnections {
         await loadCatalog(on: server, with: urlSession)
     }
 
+    func add(_ service: AccountService, tools: Set<String>, gateway: Gateway, on server: URL, with urlSession: URLSession) async throws {
+        if isFixture { return requests.append("add \(service.name)") }
+        _ = try await gateway.call("mcp.servers.add", ["name": JSONValue.string(service.name), "profile": .string(profile), "config": .object(service.config(including: tools))], as: JSONValue.self)
+        await load(on: server, with: urlSession)
+    }
+
     func signIn(_ name: String, on server: URL, with urlSession: URLSession, browse: @escaping (URL) async throws -> Void) async {
         if isFixture { return requests.append("sign in \(name)") }
         guard !busy.contains(name), signingIn[name] == nil else { return }

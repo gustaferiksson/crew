@@ -48,13 +48,17 @@ def top_frame(cdp: Any, session_id: str) -> dict[str, Any]:
     return cdp.call("Page.getFrameTree", session_id=session_id)["result"]["frameTree"]["frame"]
 
 
-def page_values(secret: dict[str, Any]) -> list[str]:
+def identifying_values(secret: dict[str, Any]) -> list[str]:
     number = str(secret.get("card_number") or "")
-    month, year = str(secret.get("exp_month") or "").zfill(2), str(secret.get("exp_year") or "")[-2:]
     grouped = " ".join(number[i:i + 4] for i in range(0, len(number), 4))
     amex = f"{number[:4]} {number[4:10]} {number[10:]}"
-    return [str(value) for value in secret.values() if value] + [grouped, amex, f"{month}{year}", f"{month}/{year}",
-                                                                 f"{month} / {year}"]
+    return [value for value in (number, grouped, amex, str(secret.get("cardholder_name") or "")) if value.strip()]
+
+
+def page_values(secret: dict[str, Any]) -> list[str]:
+    month, year = str(secret.get("exp_month") or "").zfill(2), str(secret.get("exp_year") or "")[-2:]
+    return [str(value) for value in secret.values() if value] + identifying_values(secret)[1:3] + [
+        f"{month}{year}", f"{month}/{year}", f"{month} / {year}"]
 
 
 def attach_card_frames(cdp: Any, top_id: str, sessions: list[str]) -> None:
@@ -138,7 +142,7 @@ def fill(task_id: str, origin: str, secret: dict[str, Any]) -> list[str]:
     try:
         attach_card_frames(cdp, str(top.get("id") or ""), sessions)
         fills = plan(cdp, sessions, nonce, secret)
-        for value in page_values(secret):
+        for value in identifying_values(secret):
             register_vault_redaction_value(value)
         for session_id, planned in fills:
             try:

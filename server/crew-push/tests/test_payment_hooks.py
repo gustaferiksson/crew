@@ -518,7 +518,7 @@ def test_an_approved_fill_types_into_the_shops_own_card_frames(push: CrewPush, h
     approve_shop(push, hermes)
     assert shop_result(push) == fixture("fill-card-frames.json")
     assert shopify.typed == TYPED and shopify.sessions == {}
-    assert {"4242424242424242", "4242 4242 4242 4242", "123", "1234", "12 / 34", "Test Name"} <= set(hermes.redacted)
+    assert set(hermes.redacted) == {"4242424242424242", "4242 4242 4242 4242", "4242 424242 424242", "Test Name"}
     [entry] = store.read_list("payments.json")
     assert (entry["fill"], entry["fill_error"]) == ("filled", None) and "frame_report" not in entry
     assert shop_result(push) is None and shopify.typed == TYPED

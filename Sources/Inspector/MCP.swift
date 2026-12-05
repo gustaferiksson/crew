@@ -107,6 +107,25 @@ nonisolated struct MCPOAuthFlow: Decodable, Sendable {
     let tools: [MCPTool]?
 }
 
+nonisolated struct MCPReload: Decodable, Equatable, Sendable {
+    let status: String
+    let message: String?
+    let session: String?
+    let unavailable: [String]?
+
+    func summary(for bot: String) -> String {
+        guard status == "reloaded" else { return message ?? String(localized: "Hermes wants a confirmation first.") }
+        let outcome = switch session {
+        case "applied": String(localized: "\(bot) has the new tools.")
+        case "unchanged": String(localized: "Nothing to change.")
+        case "busy": String(localized: "Applies when \(bot) finishes.")
+        default: String(localized: "Reloaded.")
+        }
+        guard let unavailable, !unavailable.isEmpty else { return outcome }
+        return outcome + " " + String(localized: "Not connected: \(unavailable.formatted()).")
+    }
+}
+
 nonisolated enum ConnectionStatus: Equatable, Sendable {
     case off, checking, connected(tools: Int), needsSignIn(String?), signingIn, failed(String)
 

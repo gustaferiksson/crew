@@ -106,6 +106,13 @@ nonisolated private final class ServersStub: URLProtocol {
     #expect(send.subject == "Hi there")
 }
 
+@Test func theBodyKeepsItsInvisibleCharactersSoEmojiStayWhole() throws {
+    let family = "\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}"
+    let arguments = #"{"to": "a@b.c", "body": "Hej \#(family)\nHa det"}"#
+    let send = try #require(SendApproval(command: command(arguments), servers: ["gmail"]))
+    #expect(send.body == "Hej \(family)\nHa det")
+}
+
 @Test func aModelClarifyAndAPlainCommandNeverBecomeASendCard() {
     #expect(SendApproval(command: "gmail asks: Send this email?", servers: ["gmail"]) == nil)
     #expect(SendApproval(command: "MCP tool 'send_message' on server 'gmail' wants to run.", servers: ["gmail"]) == nil)

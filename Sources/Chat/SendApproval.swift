@@ -58,9 +58,9 @@ nonisolated struct SendApproval: Equatable, Sendable {
     }
 
     private static func strings(_ value: JSONValue) -> [String] {
-        if case .string(let text) = value { return [clean(text)] }
+        if case .string(let text) = value { return [text] }
         if case .array(let items) = value { return items.flatMap(strings) }
-        return [(try? JSONEncoder().encode(value)).map { clean(String(decoding: $0, as: UTF8.self)) } ?? ""]
+        return [(try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? ""]
     }
 
     private static func clean(_ text: String) -> String {
@@ -69,6 +69,6 @@ nonisolated struct SendApproval: Equatable, Sendable {
     }
 
     private static func oneLine(_ text: String) -> String {
-        text.replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
+        clean(text).replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
     }
 }

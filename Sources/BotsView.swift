@@ -906,6 +906,9 @@ private struct FavouriteTile: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(.fill.quaternary.opacity(isSelected ? 1 : 0), in: .rect(cornerRadius: 12))
+        #if os(iOS)
+        .background(.background, in: .rect(cornerRadius: 12))
+        #endif
         .contentShape(.rect(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [bot.title, bot.role].compactMap { $0 }.joined(separator: ", ")))

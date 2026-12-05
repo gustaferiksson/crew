@@ -58,7 +58,7 @@ private struct Offset: Decodable {
     session.apply(try JSONDecoder().decode(GatewayEvent.self, from: Data(event.utf8)))
     session.apply(try JSONDecoder().decode(GatewayEvent.self, from: Data(diagnostic.utf8)))
 
-    #expect(session.statusLine == "🗜️ Compacting context — summarizing earlier conversation so I can continue...")
+    #expect(session.statusLine == "Compacting context — summarizing earlier conversation so I can continue...")
 }
 
 @MainActor @Test func aReplayedCompressionWarningStaysOnItsTurnInsteadOfFlashingAsWorkingText() throws {
@@ -93,7 +93,7 @@ private struct Offset: Decodable {
         session.apply(try JSONDecoder().decode(GatewayEvent.self, from: Data(event.utf8)))
     }
 
-    #expect(session.statusLine == "🗜️ Compacting context — summarizing earlier conversation so I can continue...")
+    #expect(session.statusLine == "Compacting context — summarizing earlier conversation so I can continue...")
     #expect(session.transcript.turns.last?.warnings == [
         "This turn stopped making progress (90s without activity); attempting recovery so the session can continue.",
         "Compression model gpt-mini (openrouter) context is 128,000 tokens. Auto-lowered this session's threshold to 100,000 tokens so compression can run.",

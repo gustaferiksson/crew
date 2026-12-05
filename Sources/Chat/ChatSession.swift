@@ -9,6 +9,10 @@ final class ChatSession: AttachmentSource {
     private(set) var busySince: Date? {
         didSet { refreshVisible() }
     }
+    private(set) var subagents: [Subagent] = [] {
+        didSet { refreshVisible() }
+    }
+    private(set) var supportsSubagents = true
     private(set) var showsSeed: Bool
     private(set) var visible = Transcript()
     private(set) var openRequests: [ServerRequest] = [] {
@@ -38,6 +42,7 @@ final class ChatSession: AttachmentSource {
     private var syncedPosition: ReadPosition?
     private var serverPosition: ReadPosition?
     private var isSyncing = false
+    private var subagentEvents = 0
     private var coveredByOwnTurn = false
     private var attachFailed = false
     private var pages = HistoryPages()
@@ -89,8 +94,33 @@ final class ChatSession: AttachmentSource {
 
     private func refreshVisible() {
         visible = transcript.visible
-        guard let busySince, !isRunning else { return }
-        visible.turns.append(Turn(id: Turn.busyElsewhereID, status: .streaming, startedAt: busySince))
+        guard !isRunning else { return }
+        if let busySince {
+            visible.turns.append(Turn(id: Turn.busyElsewhereID, status: .streaming, startedAt: busySince))
+        } else if let since = subagents.map(\.startedAt).min() {
+            let work = subagents.map { WorkItem(id: $0.id, kind: .note($0.goal), startedAt: $0.startedAt) }
+            visible.turns.append(Turn(id: Turn.subagentsID, work: work, status: .streaming, startedAt: since))
+        }
+    }
+
+    func watchSubagents() async {
+        while supportsSubagents, !Task.isCancelled {
+            await refreshSubagents()
+            try? await Task.sleep(for: .seconds(5))
+        }
+    }
+
+    private func refreshSubagents() async {
+        guard let runtime else { return }
+        let seen = subagentEvents
+        do {
+            let list = try await gateway.call("subagent.list", ["session_id": runtime.rawValue], as: SubagentList.self)
+            guard seen == subagentEvents, runtime == self.runtime else { return }
+            let live = list.subagents.filter(\.isTopLevel)
+            if live != subagents { subagents = live }
+        } catch GatewayError.rpc(let code, let message) where code == -32601 || message.lowercased().contains("method not found") {
+            supportsSubagents = false
+        } catch {}
     }
 
     func update(busy: Bool) {
@@ -532,6 +562,7 @@ final class ChatSession: AttachmentSource {
         openRequests.removeAll { request in request.sessionID != snapshot.sessionID || !incoming.contains { $0.id == request.id } }
         for request in incoming { await receive(request) }
         await checkAwaitedPayment()
+        await refreshSubagents()
     }
 
     func loadEarlier() {
@@ -617,6 +648,13 @@ final class ChatSession: AttachmentSource {
         }
         if let usage = payload.usage { context = usage }
         let type = event.type
+        if type == "subagent.start" || type == "subagent.complete" {
+            guard let data = try? JSONEncoder().encode(event.payload), let child = try? JSONDecoder().decode(Subagent.self, from: data), child.isTopLevel else { return }
+            subagentEvents += 1
+            subagents.removeAll { $0.id == child.id }
+            if type == "subagent.start" { subagents.append(child) }
+            return
+        }
         if type == "message.start" {
             statusLine = nil
             return transcript.apply(.messageStart)
@@ -632,7 +670,9 @@ final class ChatSession: AttachmentSource {
             guard first != "\u{2139}" else { return }
             let kind = if case .object(let object) = event.payload { object["kind"] } else { JSONValue?.none }
             guard kind != .string("warn"), first != "\u{26A0}" else { return transcript.warn(payload.text ?? "") }
-            statusLine = payload.text
+            let text = payload.text
+            let leadsWithEmoji = text?.first.map { $0.unicodeScalars.first?.properties.isEmojiPresentation == true || $0.unicodeScalars.contains("\u{FE0F}") } == true
+            statusLine = leadsWithEmoji ? text?.dropFirst().drop(while: \.isWhitespace).description : text
             return
         }
         if type == "tool.generating" {

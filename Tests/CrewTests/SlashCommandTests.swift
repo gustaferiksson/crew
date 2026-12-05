@@ -16,7 +16,7 @@ private func recordedReplies() throws -> [String: SlashReply] {
     #expect(commands.first == SlashCommand(name: "/new", summary: "Start a new session (fresh session ID + history) (usage: /new [name])"))
     #expect(commands.contains { $0.name == "/compress" && !$0.isSkill })
     #expect(commands.contains(SlashCommand(name: "/crew-ui", summary: "Use for checklists, tables, charts, maps, forms, carousels.", isSkill: true)))
-    #expect(commands.count == 119)
+    #expect(commands.count == 120)
 }
 
 @Test func slashCatalogDropsCommandsDesktopHandlesElsewhere() throws {
@@ -27,7 +27,7 @@ private func recordedReplies() throws -> [String: SlashReply] {
 @Test func slashPickerFiltersByPrefixIgnoringCase() throws {
     let commands = try recordedCatalog()
     let matches = SlashPicker(query: "RE", commands: commands) { _ in }.matches.map(\.name)
-    #expect(matches == ["/retry", "/refine", "/review", "/reasoning", "/requesting-code-review"])
+    #expect(matches == ["/retry", "/refine", "/review", "/reasoning", "/reload", "/requesting-code-review"])
     #expect(SlashPicker(query: "", commands: commands) { _ in }.matches.count == commands.count)
     #expect(SlashPicker(query: "zzz", commands: commands) { _ in }.matches.isEmpty)
 }
@@ -43,6 +43,18 @@ private func recordedReplies() throws -> [String: SlashReply] {
     #expect(slashInvocation("/statusx", in: commands) == nil)
     #expect(slashInvocation("/branch", in: commands) == nil)
     #expect(slashInvocation("what does /status show?", in: commands) == nil)
+}
+
+@Test func reloadRunsAsACommandWithItsSubcommandAsTheArgument() throws {
+    let recorded = try JSONSerialization.jsonObject(with: Data(contentsOf: fixtures.appending(path: "slash.reload.json"))) as? [String: Any]
+    let catalog = try JSONDecoder().decode(SlashCatalog.self, from: JSONSerialization.data(withJSONObject: try #require(recorded?["catalog"])))
+    let invocation = slashInvocation("/reload mcp", in: catalog.commands)
+    #expect(invocation?.command.name == "/reload")
+    #expect(invocation?.arg == "mcp")
+    let mcp = try JSONDecoder().decode(SlashReply.self, from: JSONSerialization.data(withJSONObject: try #require(recorded?["reload.mcp"])))
+    #expect(mcp.message?.contains("Reply `/reload mcp now`") == true)
+    let skills = try JSONDecoder().decode(SlashReply.self, from: JSONSerialization.data(withJSONObject: try #require(recorded?["skills.reload"])))
+    #expect(skills.output?.hasSuffix("55 skill(s) available") == true)
 }
 
 @Test func recordedSlashRepliesDecodeIntoTheirDirectives() throws {

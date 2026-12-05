@@ -8,6 +8,7 @@ struct ConnectionPage: View {
 
     @Environment(Connection.self) private var connection
     @Environment(BotStore.self) private var bots
+    @Environment(ChatSessions.self) private var chats
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -17,6 +18,8 @@ struct ConnectionPage: View {
     @State private var apiKey = ""
     @State private var isRemoving = false
     @State private var isAddingToBots = false
+    @State private var isApplying = false
+    @State private var applied: Result<String, any Error>?
 
     private var isOnline: Bool {
         connection.state == .connected
@@ -128,6 +131,18 @@ struct ConnectionPage: View {
                 if let failure = store.failures[server.id] {
                     Text(failure)
                         .foregroundStyle(.red)
+                }
+            }
+            if let chat = chats.sessions[bot.id], chat.canReloadMCP {
+                Section {
+                    Button("Apply to Open Chat") { apply(to: chat) }
+                        .disabled(!isOnline || isApplying)
+                } footer: {
+                    switch applied {
+                    case .success(let summary): Text(summary)
+                    case .failure(let error): Text(error.localizedDescription).foregroundStyle(.red)
+                    case nil: Text("New chats pick up changes by themselves. Applying reloads connections for every open chat, and the next message re-sends the whole conversation.")
+                    }
                 }
             }
             #if os(macOS)
@@ -272,6 +287,14 @@ struct ConnectionPage: View {
                 }
                 Text("Changes apply to new chats.")
             }
+        }
+    }
+
+    private func apply(to chat: ChatSession) {
+        isApplying = true
+        Task {
+            applied = await Result { try await chat.reloadMCP() }
+            isApplying = false
         }
     }
 

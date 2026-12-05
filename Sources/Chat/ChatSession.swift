@@ -31,6 +31,7 @@ final class ChatSession: AttachmentSource {
     private(set) var context: ContextUsage?
 
     let profile: String
+    private let title: String
     private let gateway: Gateway
     private let urlSession: URLSession
     private var stored: StoredSessionID?
@@ -53,6 +54,7 @@ final class ChatSession: AttachmentSource {
         self.visible = seed.visible
         self.showsSeed = !seed.turns.isEmpty
         self.profile = bot.name
+        self.title = bot.title
         self.stored = session ?? bot.canonicalSession?.id
         self.syncedPosition = session == nil ? bot.canonicalSession?.position : nil
         self.gateway = gateway
@@ -454,8 +456,7 @@ final class ChatSession: AttachmentSource {
         let words = arg.lowercased().split(separator: " ")
         let session = ["session_id": JSONValue.string(runtime.rawValue)]
         if words.first == "mcp" {
-            let reply = try await gateway.call("reload.mcp", session.merging(["confirm": .bool(true)]) { $1 }, as: SlashReply.self)
-            transcript.finishCommand(id, output: reply.message ?? "MCP servers reloaded.")
+            transcript.finishCommand(id, output: try await reloadMCP(on: runtime))
         } else if words.first == "skills" {
             let reply = try await gateway.call("skills.reload", session, as: SlashReply.self)
             transcript.finishCommand(id, output: reply.output)
@@ -463,6 +464,20 @@ final class ChatSession: AttachmentSource {
             transcript.finishCommand(id, output: nil, failure: "usage: /reload [mcp|skills]")
         }
         submitQueued()
+    }
+
+    var canReloadMCP: Bool {
+        runtime != nil
+    }
+
+    func reloadMCP() async throws -> String {
+        guard let runtime else { throw GatewayError.notConnected }
+        return try await reloadMCP(on: runtime)
+    }
+
+    private func reloadMCP(on runtime: RuntimeSessionID) async throws -> String {
+        let reply = try await gateway.call("reload.mcp", ["session_id": JSONValue.string(runtime.rawValue), "confirm": .bool(true)], as: MCPReload.self)
+        return reply.summary(for: title)
     }
 
     private func perform(_ reply: SlashReply, command id: String) async throws {

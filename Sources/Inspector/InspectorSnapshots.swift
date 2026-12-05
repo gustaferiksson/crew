@@ -193,7 +193,7 @@ struct InspectorFixtureScreen: View {
             models: Snapshot.profileModels,
             isPresented: .constant(true)
         )
-            .environment(ChatSessions(fixture: [ada.id: ChatSession(fixture: ada, transcript: Transcript(), todos: adaTodos)]))
+            .environment(ChatSessions(fixture: [ada.id: ChatSession(fixture: ada, transcript: Transcript(), todos: adaTodos, runtime: [.connectionPage, .connectionPageMany].contains(snapshot) ? RuntimeSessionID(rawValue: "live") : nil)]))
             .sheet(isPresented: .constant(snapshot == .editRoutine)) {
                 RoutineEditor(bot: ada, store: RoutineStore(fixture: routines), job: routines.first)
             }

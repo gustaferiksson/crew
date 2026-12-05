@@ -530,6 +530,14 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
                     .simultaneousGesture(TapGesture().onEnded { isComposerFocused = false })
                     .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { if $0.translation.height > 0 { isComposerFocused = false } })
                     #endif
+                } else if case .approval(let approval) = request, let send = approval.send {
+                    SendApprovalCard(send: send, botName: botName) { choice in
+                        responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
+                        actions.respond(approval.id, choice, nil)
+                    }
+                        .id(approval.id)
+                        .frame(maxWidth: 560)
+                        .padding(.horizontal, 16)
                 } else if case .approval(let approval) = request {
                     ApprovalCard(request: approval, botName: botName, asksDenyReason: actions.asksDenyReason) { choice, reason in
                         responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)

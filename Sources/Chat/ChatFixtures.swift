@@ -5,7 +5,7 @@ enum ChatFixture {
     case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions
     case composerLine, composerLines, composerRunning, composerRunningText, steer, steerTaken, waiting, busyElsewhere, subagentWorking, teammateWaits, teammateWaitsFailed
     case payment, paymentHolding, paymentApproved, paymentLoading, paymentFailed, paymentUnverified, paymentPunycode, paymentCountdown, paymentNotice, paymentOffer, paymentOfferHistory, paymentReceipts
-    case approvalFolder, approvalSite, approvalUnknown
+    case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut
 
     var isLive: Bool {
         [.mentions, .composerLine, .composerLines, .composerRunning, .composerRunningText, .steer, .steerTaken].contains(self)
@@ -81,6 +81,9 @@ enum ChatFixture {
         }
         if self == .approvalUnknown {
             return .approval(ApprovalRequest(id: "srq-9b0e3d5a7c18", command: "", description: "", toolName: nil, choices: [.once, .session, .always, .deny], subject: .other))
+        }
+        if [.approvalSend, .approvalSendLong, .approvalSendCut].contains(self) {
+            return Self.sendApproval(self)
         }
         if self == .question {
             return .question(QuestionRequest(id: "srq-9f8e7d6c5b4a", questions: [

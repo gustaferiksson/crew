@@ -14,12 +14,14 @@ nonisolated struct ApprovalRequest: Identifiable, Sendable, Equatable {
     var requestID: String?
     var subject = ApprovalSubject.command
     var risk: String?
+    var send: SendApproval?
 
     var isPayment: Bool {
         command.hasPrefix(paymentCommandPrefix)
     }
 
     func offers(_ choice: ApprovalChoice) -> Bool {
+        if send != nil || SendApproval.target(of: command) != nil { return choice == .once || choice == .deny }
         if choice == .once || choice == .deny { return true }
         guard choices.contains(choice) else { return false }
         return subject == .command || (choice == .always && subject != .other)
@@ -144,6 +146,12 @@ nonisolated enum PendingRequest: Identifiable, Sendable, Equatable {
     var isPayment: Bool {
         guard case .approval(let request) = self else { return false }
         return request.isPayment
+    }
+
+    func showingSend(in servers: Set<String>) -> PendingRequest {
+        guard case .approval(var request) = self, let send = SendApproval(command: request.command, servers: servers) else { return self }
+        request.send = send
+        return .approval(request)
     }
 }
 

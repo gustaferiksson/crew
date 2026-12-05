@@ -8,7 +8,6 @@ CARD_FIELDS_BY = {SHOPIFY_PCI: "Card fields by Shopify"}
 SLOT = "data-hermes-vault-slot"
 
 
-
 def visible_js(nonce: str) -> str:
     return (f"JSON.stringify([...document.querySelectorAll('[{SLOT}-{nonce}]')].filter(el => {{"
             "const r = el.getBoundingClientRect(); return el.tabIndex >= 0 && r.width >= 8 && r.height >= 8; })"

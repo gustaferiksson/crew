@@ -1,0 +1,24 @@
+{
+  "jsonrpc": "2.0",
+  "id": "srq-4a8d2c6e0b13",
+  "method": "approval",
+  "params": {
+    "session_id": "rt-7f3a91c2",
+    "command": "MCP tool 'send_message' on UNTRUSTED server 'gmail' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n{\n  \"to\": [\n    \"maja@example.com\"\n  ],\n  \"cc\": [\n    \"anders@example.com\"\n  ],\n  \"subject\": \"Lofoten itinerary\",\n  \"body\": \"Hi Maja,\\n\\nHere is the plan for the trip.\\n\\nBest,\\nVera\"\n}",
+    "description": "Server 'gmail' is configured 'trust: untrusted'. Approve to run 'send_message' once, for this session, or always, or deny to block it.",
+    "pattern_key": "mcp_elicitation",
+    "pattern_keys": [
+      "mcp_elicitation"
+    ],
+    "allow_session": true,
+    "allow_permanent": true,
+    "request_id": "d4e06c1b8f2a4397a5b10e7f3c29d864",
+    "timeout_s": 300,
+    "choices": [
+      "once",
+      "session",
+      "always",
+      "deny"
+    ]
+  }
+}

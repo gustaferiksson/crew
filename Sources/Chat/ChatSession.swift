@@ -29,6 +29,7 @@ final class ChatSession: AttachmentSource {
     private(set) var slashCommands: [SlashCommand] = []
     private(set) var earlier = EarlierHistory.complete
     private(set) var context: ContextUsage?
+    private(set) var mcpServers: Set<String> = []
 
     let profile: String
     private let title: String
@@ -61,7 +62,7 @@ final class ChatSession: AttachmentSource {
         self.urlSession = urlSession
     }
 
-    convenience init(fixture bot: Bot, transcript: Transcript, todos: [TodoItem], urlSession: URLSession = .shared, requests: [ServerRequest] = [], payments: [ServerRequest.ID: PaymentCardState] = [:], context: ContextUsage? = nil, runtime: RuntimeSessionID? = nil) {
+    convenience init(fixture bot: Bot, transcript: Transcript, todos: [TodoItem], urlSession: URLSession = .shared, requests: [ServerRequest] = [], payments: [ServerRequest.ID: PaymentCardState] = [:], context: ContextUsage? = nil, runtime: RuntimeSessionID? = nil, mcpServers: Set<String> = []) {
         self.init(bot: bot, gateway: Gateway(server: URL(filePath: "/"), urlSession: urlSession) { throw CancellationError() }, urlSession: urlSession)
         self.runtime = runtime
         self.transcript = transcript
@@ -69,10 +70,11 @@ final class ChatSession: AttachmentSource {
         self.todos = todos
         self.openRequests = requests
         self.payments = payments
+        self.mcpServers = mcpServers
     }
 
     var request: PendingRequest? {
-        let pending = openRequests.compactMap(PendingRequest.init)
+        let pending = openRequests.compactMap(PendingRequest.init).map { $0.showingSend(in: mcpServers) }
         return pending.first(where: \.isPayment) ?? pending.first
     }
 
@@ -638,6 +640,14 @@ final class ChatSession: AttachmentSource {
         }
         openRequests.append(request)
         if PendingRequest(request)?.isPayment == true { lookUp(request) }
+        if case .approval(let approval) = PendingRequest(request), approval.command.hasPrefix("MCP tool '") { loadMCPServers() }
+    }
+
+    private func loadMCPServers() {
+        Task {
+            let list = try? await fetch(mcpRequest("servers", profile: profile, on: gateway.server), with: urlSession, as: MCPServerList.self)
+            mcpServers = Set(list?.servers.map(\.name) ?? [])
+        }
     }
 
     private func handle(_ event: GatewayEvent) async {

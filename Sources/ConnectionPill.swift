@@ -5,13 +5,16 @@ struct ConnectionPill: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            if connection.state == .connecting {
-                ProgressView()
-                    .controlSize(.small)
-            } else {
-                Image(systemName: "wifi.exclamationmark")
-                    .foregroundStyle(.orange)
+            Group {
+                if connection.state == .connecting {
+                    ProgressView()
+                        .controlSize(.small)
+                } else {
+                    Image(systemName: "wifi.exclamationmark")
+                        .foregroundStyle(.orange)
+                }
             }
+            .frame(width: 24)
             VStack(alignment: .leading, spacing: 0) {
                 Text(connection.state == .connecting ? "Connecting…" : "Can't reach server")
                     .font(.callout.weight(.semibold))
@@ -20,10 +23,10 @@ struct ConnectionPill: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 8)
-            if connection.state == .unreachable {
-                Button("Retry", action: connection.retry)
-                    .buttonStyle(.bordered)
-            }
+            Button("Retry", action: connection.retry)
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .disabled(connection.state != .unreachable)
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)

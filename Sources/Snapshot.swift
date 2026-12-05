@@ -15,6 +15,7 @@ enum Snapshot: String {
     case searchResult = "search-result"
     case otherConversation = "other-conversation"
     case unreachable
+    case connecting
     case avatars
     case avatarPicker = "avatar-picker"
     case avatarEyes = "avatar-eyes"

@@ -581,6 +581,12 @@ struct BotsView: View {
                     FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: selection == bot.id)
                 }
                 .buttonStyle(.plain)
+                .draggable(bot.id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard connection.state == .connected, let moved = store.favourites.first(where: { $0.id == ids.first }) else { return false }
+                    perform { try await store.moveFavourite(moved, to: bot, via: $0) }
+                    return true
+                }
                 #if os(macOS)
                 .simultaneousGesture(TapGesture(count: 2).onEnded { openWindow(value: bot.id) })
                 #endif
@@ -596,6 +602,12 @@ struct BotsView: View {
                     FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: selection == room.selectionID)
                 }
                 .buttonStyle(.plain)
+                .draggable(room.id)
+                .dropDestination(for: String.self) { ids, _ in
+                    guard let moved = layout.pinned(groups.rooms).first(where: { $0.id == ids.first }) else { return false }
+                    layout.movePinned(moved, to: room, in: groups.rooms)
+                    return true
+                }
                 #if os(iOS)
                 .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
                 #endif
@@ -604,6 +616,7 @@ struct BotsView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
+        .animation(.default, value: store.favourites.map(\.id) + layout.pinned(groups.rooms).map(\.id))
     }
 
     private func row(for bot: Bot) -> some View {

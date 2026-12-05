@@ -18,6 +18,7 @@ nonisolated struct BotMeta: Hashable, Sendable {
     var imageKind: String?
     var expression: String?
     var pinned: Bool?
+    var pinOrder: Int?
     var hidden: Bool?
     var sectionID: String?
     var sectionName: String?
@@ -26,7 +27,7 @@ nonisolated struct BotMeta: Hashable, Sendable {
 
 nonisolated extension BotMeta: Codable {
     private enum CodingKeys: String, CodingKey {
-        case title, role, description, shape, color, custom, imageKind, expression, pinned, hidden, sectionName
+        case title, role, description, shape, color, custom, imageKind, expression, pinned, pinOrder, hidden, sectionName
         case sectionID = "sectionId"
     }
 
@@ -41,6 +42,7 @@ nonisolated extension BotMeta: Codable {
         imageKind = try? container.decodeIfPresent(String.self, forKey: .imageKind)
         expression = try? container.decodeIfPresent(String.self, forKey: .expression)
         pinned = try? container.decodeIfPresent(Bool.self, forKey: .pinned)
+        pinOrder = try? container.decodeIfPresent(Int.self, forKey: .pinOrder)
         hidden = try? container.decodeIfPresent(Bool.self, forKey: .hidden)
         sectionID = try? container.decodeIfPresent(String.self, forKey: .sectionID)
         sectionName = try? container.decodeIfPresent(String.self, forKey: .sectionName)
@@ -58,6 +60,7 @@ nonisolated extension BotMeta: Codable {
         object[CodingKeys.imageKind.stringValue] = imageKind.map(JSONValue.string)
         object[CodingKeys.expression.stringValue] = expression.map(JSONValue.string)
         object[CodingKeys.pinned.stringValue] = pinned.map(JSONValue.bool)
+        object[CodingKeys.pinOrder.stringValue] = pinOrder.map { JSONValue.number(Double($0)) }
         object[CodingKeys.hidden.stringValue] = hidden.map(JSONValue.bool)
         object[CodingKeys.sectionID.stringValue] = sectionID.map(JSONValue.string)
         object[CodingKeys.sectionName.stringValue] = sectionName.map(JSONValue.string)
@@ -378,7 +381,7 @@ final class BotStore {
     }
 
     var favourites: [Bot] {
-        ranked.filter { $0.meta.pinned == true && $0.meta.hidden != true }
+        ranked.filter { $0.meta.pinned == true && $0.meta.hidden != true }.sorted { ($0.meta.pinOrder ?? .max) < ($1.meta.pinOrder ?? .max) }
     }
 
     var hiddenBots: [Bot] {
@@ -492,7 +495,24 @@ final class BotStore {
 
     func togglePin(_ bot: Bot, via gateway: Gateway) async throws {
         let pinned = bot.meta.pinned != true
-        try await updateMeta(of: bot.name, via: gateway) { $0.pinned = pinned }
+        try await updateMeta(of: bot.name, via: gateway) {
+            $0.pinned = pinned
+            $0.pinOrder = nil
+        }
+    }
+
+    func moveFavourite(_ bot: Bot, to target: Bot, via gateway: Gateway) async throws {
+        var order = favourites
+        guard let from = order.firstIndex(where: { $0.id == bot.id }), let to = order.firstIndex(where: { $0.id == target.id }), from != to else { return }
+
+        order.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+        let changed = order.enumerated().filter { $0.element.meta.pinOrder != $0.offset }
+        try await withThrowingTaskGroup(of: Void.self) { group in
+            for (index, favourite) in changed {
+                group.addTask { try await self.updateMeta(of: favourite.name, via: gateway) { $0.pinOrder = index } }
+            }
+            try await group.waitForAll()
+        }
     }
 
     func toggleHidden(_ bot: Bot, via gateway: Gateway) async throws {
@@ -528,6 +548,7 @@ final class BotStore {
             meta = bot.meta
             meta.title = String(localized: "\(bot.title) (copy)")
             meta.pinned = nil
+            meta.pinOrder = nil
             meta.hidden = nil
             if photo == nil && meta.imageKind == "photo" { meta.imageKind = nil }
         }

@@ -90,6 +90,7 @@ nonisolated func mentionExchange(with bot: Bot.ID, from turn: Turn.ID, in transc
         return MentionExchange(message: match.message, outcome: .replied(message.body, at: turn.startedAt))
     }
     guard let delivery = transcript.turns[start...].first(where: { $0.delivery == process }) else { return MentionExchange(message: match.message, outcome: .awaiting) }
+    if let reply = delivery.deliveryReply { return MentionExchange(message: match.message, outcome: .replied(reply, at: delivery.startedAt)) }
     var failure = delivery.deliveryFailure
     failure?.target = handle
     return MentionExchange(message: match.message, outcome: failure.map { .failed($0) } ?? .delivered)

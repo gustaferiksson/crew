@@ -345,11 +345,13 @@ def fill_card_frames(args: dict[str, Any], entry: dict[str, Any], task_id: str) 
         item = backend.get_meta(handle) if backend is not None else None
         if item is None or item.kind != "payment" \
                 or entry["origin"] not in (list(item.allowed_origins) or [item.origin]):
+            log.warning("crew-push: card frame fill refused: the vault item is not a payment card for this origin")
             return payments.frame_result("error")
         secret = backend.resolve_secret(handle)
         outcome = json.loads(_fenced_page_op(task_id, lambda: json.dumps(
             {"fields": frames.fill(task_id, entry["origin"], secret)})))
     except frames.FrameFillError as error:
+        log.warning("crew-push: card frame fill stopped: %s (field %s)", error.code, error.token or "none")
         return payments.frame_result(error.code, error.filled)
     except Exception as error:
         log.warning("crew-push: filling Shopify's card frames failed: %s",

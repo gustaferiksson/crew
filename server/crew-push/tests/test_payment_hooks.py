@@ -410,6 +410,8 @@ class FakeCDP:
         self.fail_on = ""
         self.keeps = 99
         self.nonce = ""
+        self.background = False
+        self.emulating: set[str] = set()
 
     def call(self, method: str, params: dict[str, Any] | None = None, *, session_id: str | None = None,
              timeout: float = 10.0) -> dict[str, Any]:
@@ -428,6 +430,12 @@ class FakeCDP:
             return {"result": {}}
         if method == "Page.getFrameTree":
             return {"result": {"frameTree": {"frame": self.recorded["top"] if session_id == "page" else frame["frame"]}}}
+        if method == "Emulation.setFocusEmulationEnabled":
+            if params["enabled"]:
+                self.emulating.add(session_id)
+            else:
+                self.emulating.discard(session_id)
+            return {"result": {}}
         if method == "Input.insertText":
             self.typed.append((target, params["text"]))
             return {"result": {}}
@@ -441,7 +449,8 @@ class FakeCDP:
             value = 0
         elif "el.focus()" in expression:
             index = int(re.search(r'=\\"([0-9]+)\\"\]', expression).group(1))
-            value = "ok" if index in frame.get("visible", []) and target not in self.unfocusable else "focus"
+            focusable = target not in self.unfocusable and (not self.background or session_id in self.emulating)
+            value = "ok" if index in frame.get("visible", []) and focusable else "focus"
         else:
             length = int(re.search(r"=== ([0-9]+) \?", expression).group(1))
             shown = [text[:self.keeps] for typed, text in self.typed if typed == target]
@@ -927,3 +936,19 @@ def test_fill_behind_the_tool_search_bridge_is_checked(push: CrewPush, hermes: H
     monkeypatch.setitem(sys.modules, "tools.tool_search", None)
     assert code(push.pre_tool_call(tool_name="tool_call", args=bridged, session_id=SESSION)) == "crew_check_failed"
     assert push.pre_tool_call(tool_name="tool_call", args={"name": "web_search"}, session_id=SESSION) is None
+
+
+def test_card_frames_in_a_background_tab_are_filled(push: CrewPush, hermes: Hermes, shopify: FakeCDP) -> None:
+    shopify.background = True
+    approve_shop(push, hermes)
+    assert shop_result(push) == fixture("fill-card-frames.json")
+    assert shopify.typed == TYPED and shopify.emulating == set()
+
+
+def test_a_failed_frame_fill_logs_its_code_and_field(push: CrewPush, hermes: Hermes, shopify: FakeCDP,
+                                                    caplog: pytest.LogCaptureFixture) -> None:
+    shopify.unfocusable = {"frame-5"}
+    approve_shop(push, hermes)
+    shop_result(push)
+    assert "card frame fill stopped: error (field cc-csc)" in caplog.text
+    assert "4242" not in caplog.text

@@ -1,8 +1,10 @@
 import json
+import logging
 import secrets
 from contextlib import suppress
 from typing import Any
 
+log = logging.getLogger("crew_push")
 SHOPIFY_PCI = "https://checkout.pci.shopifyinc.com"
 CARD_FIELDS_BY = {SHOPIFY_PCI: "Card fields by Shopify"}
 SLOT = "data-hermes-vault-slot"
@@ -19,10 +21,11 @@ def clear_js(nonce: str) -> str:
 
 
 class FrameFillError(RuntimeError):
-    def __init__(self, code: str, filled: tuple[str, ...] = ()) -> None:
+    def __init__(self, code: str, filled: tuple[str, ...] = (), token: str = "") -> None:
         super().__init__(code)
         self.code = code
         self.filled = filled
+        self.token = token
 
 
 FOCUS = "el.focus(); if (document.activeElement !== el || !document.hasFocus()) return 'focus'; el.select(); return 'ok';"
@@ -68,6 +71,9 @@ def attach_card_frames(cdp: Any, top_id: str, sessions: list[str]) -> None:
         if frame.get("parentId") != top_id or frame.get("securityOrigin") != SHOPIFY_PCI:
             sessions.remove(session_id)
             cdp.call("Target.detachFromTarget", {"sessionId": session_id})
+            continue
+        # A card frame in a background tab reports document.hasFocus() false, which the focus probe refuses.
+        cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": True}, session_id=session_id)
 
 
 def plan(cdp: Any, sessions: list[str], nonce: str, secret: dict[str, Any]) -> list[tuple[str, dict[str, Any]]]:
@@ -140,11 +146,12 @@ def fill(task_id: str, origin: str, secret: dict[str, Any]) -> list[str]:
             try:
                 type_into(cdp, session_id, nonce, planned)
             except FrameFillError as error:
-                raise FrameFillError(error.code, tuple(filled)) from None
+                raise FrameFillError(error.code, tuple(filled), planned["token"]) from None
             filled.append(planned["token"])
         return sorted(filled)
     finally:
         for session_id in sessions:
             with suppress(Exception):
                 evaluate(cdp, session_id, clear_js(nonce))
+                cdp.call("Emulation.setFocusEmulationEnabled", {"enabled": False}, session_id=session_id)
                 cdp.call("Target.detachFromTarget", {"sessionId": session_id})

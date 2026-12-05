@@ -409,6 +409,7 @@ class FakeCDP:
         self.unfocusable: set[str] = set()
         self.fail_on = ""
         self.keeps = 99
+        self.nonce = ""
 
     def call(self, method: str, params: dict[str, Any] | None = None, *, session_id: str | None = None,
              timeout: float = 10.0) -> dict[str, Any]:
@@ -432,13 +433,14 @@ class FakeCDP:
             return {"result": {}}
         expression = params["expression"]
         if expression.startswith("inspect:"):
+            self.nonce = expression.removeprefix("inspect:")
             value = json.dumps(frame.get("controls", []))
-        elif expression == frames.VISIBLE_JS:
+        elif expression == frames.visible_js(self.nonce):
             value = json.dumps(frame.get("visible", []))
-        elif expression == frames.CLEAR_JS:
+        elif expression == frames.clear_js(self.nonce):
             value = 0
         elif "el.focus()" in expression:
-            index = int(re.search(r':([0-9]+)\\"\]', expression).group(1))
+            index = int(re.search(r'=\\"([0-9]+)\\"\]', expression).group(1))
             value = "ok" if index in frame.get("visible", []) and target not in self.unfocusable else "focus"
         else:
             length = int(re.search(r"=== ([0-9]+) \?", expression).group(1))

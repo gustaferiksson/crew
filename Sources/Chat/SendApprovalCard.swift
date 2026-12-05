@@ -63,7 +63,10 @@ struct SendApprovalCard: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if send.recipients.isEmpty {
+            if send.isSavedDraft {
+                Text("Sends a saved draft. Its content isn\u{2019}t shown here.")
+                    .font(.callout)
+            } else if send.recipients.allSatisfy({ $0.values.isEmpty }) {
                 Text("Recipients not shown")
                     .font(.callout.weight(.semibold))
                     .foregroundStyle(.orange)
@@ -72,12 +75,20 @@ struct SendApprovalCard: View {
             if let subject = send.subject {
                 row("Subject", subject, weight: .semibold)
             }
+            if !send.attachments.isEmpty {
+                recipientRow(.init(label: "Attachments", values: send.attachments))
+            }
             ForEach(send.others, id: \.label) { field in
                 row(field.label, field.values.joined(separator: ", "))
             }
             if let body = send.body {
                 Divider()
                 CappedText(text: body, isExpanded: $showsFullText)
+                if send.isHTML {
+                    Text("HTML message, shown as text")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
             if let raw = send.rawArguments, !raw.isEmpty {
                 Divider()

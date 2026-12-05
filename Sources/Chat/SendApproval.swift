@@ -9,20 +9,30 @@ nonisolated struct SendApproval: Equatable, Sendable {
     static let titles: [String: LocalizedStringResource] = [
         "send_message": "Send email", "send_email": "Send email", "send_draft": "Send draft",
         "reply": "Reply", "reply_all": "Reply all", "reply_to_message": "Reply",
-        "forward": "Forward", "forward_message": "Forward", "create_draft": "Save draft",
+        "forward": "Forward", "forward_message": "Forward",
+        "create_draft": "Save draft", "update_draft": "Update draft",
     ]
+
+    private static let bodyKeys = ["body", "forwardText", "text", "message", "content"]
+    private static let hiddenKeys: Set<String> = ["to", "cc", "bcc", "subject", "htmlBody", "attachments", "includeSignature", "draftId", "replyThreadId", "replyToMessageId", "messageId", "replyAll"]
 
     let tool: String
     let server: String
     let recipients: [Field]
     let subject: String?
     let body: String?
+    let isHTML: Bool
+    let attachments: [String]
     let others: [Field]
+    let isReplyAll: Bool
+    let isSavedDraft: Bool
     let isCutShort: Bool
     let rawArguments: String?
 
     var title: LocalizedStringResource {
-        Self.titles[tool] ?? "\(tool)"
+        if isSavedDraft { return "Send saved draft" }
+        if isReplyAll { return "Reply all" }
+        return Self.titles[tool] ?? "\(tool)"
     }
 
     static func target(of command: String) -> (tool: String, server: String)? {
@@ -39,22 +49,44 @@ nonisolated struct SendApproval: Equatable, Sendable {
 
         let raw = command.range(of: "Arguments:").map { command[$0.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines) }
         let arguments = raw.flatMap { try? JSONDecoder().decode([String: JSONValue].self, from: Data($0.utf8)) }
+        let fields = arguments ?? [:]
         self.isCutShort = arguments == nil
         self.rawArguments = arguments == nil ? raw.map(Self.clean) : nil
 
-        let fields = (arguments ?? [:]).sorted { $0.key < $1.key }
-        let bodyKey = ["body", "text", "message", "content", "html"].first { key in fields.contains { $0.key == key } }
-        let recipientKeys = ["to": "To", "cc": "Cc", "bcc": "Bcc"]
-        self.recipients = ["to", "cc", "bcc"].compactMap { key in
-            let values = fields.first { $0.key == key }.map { Self.strings($0.value) } ?? []
-            let addresses = values.flatMap { $0.split(whereSeparator: { ",;".contains($0) }) }.map { Self.oneLine(String($0)) }.filter { !$0.isEmpty }
-            return addresses.isEmpty ? nil : Field(label: recipientKeys[key] ?? key, values: addresses)
+        let to = Self.addresses(fields["to"])
+        let cc = Self.addresses(fields["cc"])
+        let bcc = Self.addresses(fields["bcc"])
+        self.recipients = arguments == nil ? [] : [Field(label: "To", values: to), Field(label: "Cc", values: cc), Field(label: "Bcc", values: bcc)]
+            .filter { !$0.values.isEmpty }
+        self.subject = fields["subject"].map { Self.oneLine(Self.strings($0).joined(separator: " ")) }
+
+        let bodyKey = Self.bodyKeys.first { fields[$0] != nil }
+        let plain = bodyKey.flatMap { fields[$0] }.map { Self.strings($0).joined(separator: "\n") }
+        let html = fields["htmlBody"].map { Self.plainText(fromHTML: Self.strings($0).joined(separator: "\n")) }
+        self.body = plain ?? html
+        self.isHTML = plain == nil && html != nil
+
+        if case .array(let items) = fields["attachments"] {
+            self.attachments = items.map { item in
+                guard case .object(let file) = item, case .string(let name) = file["filename"] else { return "Attachment" }
+                return Self.oneLine(name)
+            }
+        } else {
+            self.attachments = []
         }
-        self.subject = fields.first { $0.key == "subject" }.map { Self.oneLine(Self.strings($0.value).joined(separator: " ")) }
-        self.body = bodyKey.flatMap { key in fields.first { $0.key == key } }.map { Self.strings($0.value).joined(separator: "\n") }
-        self.others = fields
-            .filter { recipientKeys[$0.key] == nil && $0.key != "subject" && $0.key != bodyKey }
+
+        self.isReplyAll = fields["replyAll"] == .bool(true)
+        self.isSavedDraft = target.tool == "send_message" && fields["draftId"] != nil && fields["subject"] == nil && fields["htmlBody"] == nil && bodyKey == nil && to.isEmpty && cc.isEmpty
+        self.others = fields.sorted { $0.key < $1.key }
+            .filter { !Self.hiddenKeys.contains($0.key) && $0.key != bodyKey }
             .map { Field(label: Self.oneLine($0.key), values: [Self.oneLine(Self.strings($0.value).joined(separator: ", "))]) }
+    }
+
+    private static func addresses(_ value: JSONValue?) -> [String] {
+        (value.map(strings) ?? [])
+            .flatMap { $0.split(whereSeparator: { ",;".contains($0) }) }
+            .map { oneLine(String($0)) }
+            .filter { !$0.isEmpty }
     }
 
     private static func strings(_ value: JSONValue) -> [String] {
@@ -70,5 +102,19 @@ nonisolated struct SendApproval: Equatable, Sendable {
 
     private static func oneLine(_ text: String) -> String {
         clean(text).replacing(/\s+/, with: " ").trimmingCharacters(in: .whitespaces)
+    }
+
+    private static func plainText(fromHTML html: String) -> String {
+        html.replacing(/<(script|style)[^>]*>[\s\S]*?<\/\1>/.ignoresCase(), with: "")
+            .replacing(/<br\s*\/?>|<\/(p|div|li|h[1-6])>/.ignoresCase(), with: "\n")
+            .replacing(/<[^>]+>/, with: "")
+            .replacing("&nbsp;", with: " ")
+            .replacing("&lt;", with: "<")
+            .replacing("&gt;", with: ">")
+            .replacing("&quot;", with: "\"")
+            .replacing("&#39;", with: "'")
+            .replacing("&amp;", with: "&")
+            .replacing(/\n{3,}/, with: "\n\n")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

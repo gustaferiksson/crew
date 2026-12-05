@@ -4,7 +4,8 @@
   "method": "approval",
   "params": {
     "session_id": "rt-7f3a91c2",
-    "command": "MCP tool 'send_message' on UNTRUSTED server 'gmail' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n{\n  \"to\": [\n    \"maja@example.com\"\n  ],\n  \"cc\": [\n    \"anders@example.com\"\n  ],\n  \"subject\": \"Lofoten itinerary\",\n  \"body\": \"Hi Maja,\\n\\nHere is the plan for the trip.\\n\\nBest,\\nVera\"\n}",
+    "title": "MCP server 'gmail' is asking",
+    "command": "MCP tool 'send_message' on UNTRUSTED server 'gmail' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n{\n  \"to\": [\n    \"maja@example.com\"\n  ],\n  \"cc\": [\n    \"anders@example.com\"\n  ],\n  \"bcc\": [],\n  \"subject\": \"Lofoten itinerary\",\n  \"body\": \"Hi Maja,\\n\\nHere is the plan for the trip.\\n\\nBest,\\nVera\",\n  \"attachments\": [\n    {\n      \"content\": \"JVBERi0xLjQKJcfsj6IKNSAwIG9iag==\",\n      \"filename\": \"itinerary.pdf\",\n      \"mimeType\": \"application/pdf\",\n      \"inline\": false\n    }\n  ],\n  \"includeSignature\": true\n}",
     "description": "Server 'gmail' is configured 'trust: untrusted'. Approve to run 'send_message' once, for this session, or always, or deny to block it.",
     "pattern_key": "mcp_elicitation",
     "pattern_keys": [

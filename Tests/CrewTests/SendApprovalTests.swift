@@ -47,6 +47,7 @@ nonisolated private final class ServersStub: URLProtocol {
     let request = try shown("mcp-untrusted-send.shaped.json", servers: ["gmail"])
     let send = try #require(request.send)
     #expect(send.recipients == [.init(label: "To", values: ["maja@example.com"]), .init(label: "Cc", values: ["anders@example.com"])])
+    #expect(send.attachments == ["itinerary.pdf"])
     #expect(send.subject == "Lofoten itinerary")
     #expect(send.body == "Hi Maja,\n\nHere is the plan for the trip.\n\nBest,\nVera")
     #expect(send.others.isEmpty && !send.isCutShort)
@@ -74,7 +75,9 @@ nonisolated private final class ServersStub: URLProtocol {
 @Test func argumentsCutByHermesAreMarkedAndShownAsText() throws {
     let send = try #require(try shown("mcp-untrusted-send-cut.shaped.json", servers: ["gmail"]).send)
     #expect(send.isCutShort && send.recipients.isEmpty && send.body == nil)
-    #expect(send.rawArguments?.hasSuffix("[truncated]") == true)
+    #expect(send.rawArguments?.hasSuffix("\n... [arguments truncated]") == true)
+    let request = try shown("mcp-untrusted-send-cut.shaped.json", servers: ["gmail"])
+    #expect(!request.offers(.session) && !request.offers(.always))
 }
 
 @Test func aMissingArgumentsSectionIsCutShortWithNothingToShow() throws {
@@ -90,6 +93,46 @@ nonisolated private final class ServersStub: URLProtocol {
     #expect(try title("forward") == "Forward")
     #expect(try title("create_draft") == "Save draft")
     #expect(try title("send_message") == "Send email")
+    #expect(try title("update_draft") == "Update draft")
+}
+
+@Test func otherGatedGmailToolsKeepTheOrdinaryCard() {
+    for tool in ["modify_thread_labels", "trash_message", "mark_spam", "create_filter"] {
+        #expect(SendApproval(command: command(tool: tool, "{}"), servers: ["gmail"]) == nil)
+    }
+}
+
+@Test func aReplyAllShowsItsTitleWithoutASubjectOrEmptyRecipientRows() throws {
+    let send = try #require(try shown("gmail-reply.shaped.json", servers: ["gmail"]).send)
+    #expect(String(localized: send.title) == "Reply all")
+    #expect(send.subject == nil && send.body == "Thanks, Friday works.")
+    #expect(send.recipients.isEmpty)
+    #expect(send.others.isEmpty)
+}
+
+@Test func aForwardShowsItsForwardTextAndTheBccRecipient() throws {
+    let send = try #require(try shown("gmail-forward.shaped.json", servers: ["gmail"]).send)
+    #expect(send.body == "FYI, see below." && send.subject == nil)
+    #expect(send.recipients == [.init(label: "To", values: ["anders@example.com"]), .init(label: "Bcc", values: ["archive@example.com"])])
+}
+
+@Test func anHTMLOnlyMessageShowsAsPlainText() throws {
+    let send = try #require(try shown("gmail-html.shaped.json", servers: ["gmail"]).send)
+    #expect(send.isHTML && send.body == "Hi Maja,\nSee you & Anders on Friday.")
+}
+
+@Test func aSavedDraftSendSaysItsContentIsNotShown() throws {
+    let request = try shown("gmail-draft.shaped.json", servers: ["gmail"])
+    let send = try #require(request.send)
+    #expect(send.isSavedDraft && send.body == nil && send.others.isEmpty)
+    #expect(String(localized: send.title) == "Send saved draft")
+    #expect(!request.offers(.always))
+}
+
+@Test func attachmentsShowFilenamesAndNeverTheirContent() throws {
+    let send = try #require(try shown("mcp-untrusted-send.shaped.json", servers: ["gmail"]).send)
+    let everything = [send.subject, send.body].compactMap { $0 } + send.others.flatMap(\.values) + send.attachments
+    #expect(!everything.joined().contains("JVBERi0"))
 }
 
 @Test func unknownArgumentNamesBecomeLabelledRows() throws {

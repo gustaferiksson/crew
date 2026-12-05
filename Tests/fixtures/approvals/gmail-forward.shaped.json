@@ -1,0 +1,25 @@
+{
+  "jsonrpc": "2.0",
+  "id": "srq-7d1a5f9b3e46",
+  "method": "approval",
+  "params": {
+    "session_id": "rt-7f3a91c2",
+    "title": "MCP server 'gmail' is asking",
+    "command": "MCP tool 'forward' on UNTRUSTED server 'gmail' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n{\n  \"messageId\": \"19a2c4e7b1d05f33\",\n  \"to\": [\n    \"anders@example.com\"\n  ],\n  \"bcc\": [\n    \"archive@example.com\"\n  ],\n  \"forwardText\": \"FYI, see below.\",\n  \"includeSignature\": false\n}",
+    "description": "Server 'gmail' is configured 'trust: untrusted'. Approve to run 'forward' once, for this session, or always, or deny to block it.",
+    "pattern_key": "mcp_elicitation",
+    "pattern_keys": [
+      "mcp_elicitation"
+    ],
+    "allow_session": true,
+    "allow_permanent": true,
+    "request_id": "a7b39f4ebc5d462ad8e43bac6f5cab97",
+    "timeout_s": 300,
+    "choices": [
+      "once",
+      "session",
+      "always",
+      "deny"
+    ]
+  }
+}

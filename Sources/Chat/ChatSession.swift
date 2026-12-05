@@ -454,8 +454,7 @@ final class ChatSession: AttachmentSource {
         let words = arg.lowercased().split(separator: " ")
         let session = ["session_id": JSONValue.string(runtime.rawValue)]
         if words.first == "mcp" {
-            let confirm = ["now", "always", "approve", "once", "yes"].contains(words.dropFirst().first ?? "")
-            let reply = try await gateway.call("reload.mcp", session.merging(["confirm": .bool(confirm)]) { $1 }, as: SlashReply.self)
+            let reply = try await gateway.call("reload.mcp", session.merging(["confirm": .bool(true)]) { $1 }, as: SlashReply.self)
             transcript.finishCommand(id, output: reply.message ?? "MCP servers reloaded.")
         } else if words.first == "skills" {
             let reply = try await gateway.call("skills.reload", session, as: SlashReply.self)

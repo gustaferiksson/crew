@@ -1,0 +1,1 @@
+{"platform_toolsets":{"cli":["browser","clarify","cronjob","image_gen","memory","session_search","skills","todo","tts","vision","web","delegation","deepwiki"]},"mcp_servers":{"deepwiki":{"url":"https://mcp.deepwiki.com/mcp","enabled":true}}}

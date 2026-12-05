@@ -75,8 +75,8 @@ private func encoded(_ profile: NewProfile) throws -> [String: JSONValue] {
     let keyless = try await copyConnections(["files"], from: "default", to: "crew-test-new", on: server, with: ConfigStub.session)
     let requests = ConfigStub.requests.withLock { $0 }.filter { $0.line.contains("profile=default") || $0.line.contains("crew-test-new") }
     #expect(keyless.isEmpty)
-    #expect(requests.map(\.line) == ["GET /api/config?profile=default&include_defaults=false", "GET /api/env?profile=crew-test-new", "PUT /api/config?profile=crew-test-new"])
-    let body = try JSONDecoder().decode(JSONValue.self, from: try #require(requests.last?.body))
+    #expect(requests.map(\.line) == ["GET /api/config?profile=default&include_defaults=false", "GET /api/env?profile=crew-test-new", "PUT /api/config?profile=crew-test-new", "GET /api/config?profile=crew-test-new&include_defaults=false"])
+    let body = try JSONDecoder().decode(JSONValue.self, from: try #require(requests.first { $0.line.hasPrefix("PUT") }?.body))
     #expect(body == .object(["config": .object(["mcp_servers": .object([
         "files": .object(["url": .string("http://host/mcp"), "headers": .object(["Authorization": .string("Bearer ${MCP_FILES_API_KEY}")])]),
     ])])]))
@@ -87,7 +87,7 @@ private func encoded(_ profile: NewProfile) throws -> [String: JSONValue] {
     let keyless = try await copyConnections(["files", "icloud"], from: "vera", to: "crew-test-keyless", on: server, with: ConfigStub.session)
     let requests = ConfigStub.requests.withLock { $0 }.filter { $0.line.contains("vera") || $0.line.contains("crew-test-keyless") }
     #expect(keyless == ["files"])
-    #expect(requests.map(\.line) == ["GET /api/config?profile=vera&include_defaults=false", "GET /api/env?profile=crew-test-keyless", "PUT /api/config?profile=crew-test-keyless"])
-    let body = try JSONDecoder().decode(JSONValue.self, from: try #require(requests.last?.body))
+    #expect(requests.map(\.line) == ["GET /api/config?profile=vera&include_defaults=false", "GET /api/env?profile=crew-test-keyless", "PUT /api/config?profile=crew-test-keyless", "GET /api/config?profile=crew-test-keyless&include_defaults=false"])
+    let body = try JSONDecoder().decode(JSONValue.self, from: try #require(requests.first { $0.line.hasPrefix("PUT") }?.body))
     #expect(body == .object(["config": .object(["mcp_servers": .object(["icloud": .object(["url": .string("http://host/icloud")])])])]))
 }

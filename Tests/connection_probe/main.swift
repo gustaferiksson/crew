@@ -129,6 +129,58 @@ if CommandLine.arguments.contains("gallery") {
     exit(failures.isEmpty ? 0 : 1)
 }
 
+if CommandLine.arguments.contains("toollist") {
+    let toolListFixture = URL(fileURLWithPath: #filePath).appending(path: "../../fixtures/mcp/config-toollist.v0.23.6.json").standardized
+    guard try await listedServers().isEmpty else {
+        print("crew-test already has connections; clean up first")
+        exit(1)
+    }
+
+    func cli() async throws -> [JSONValue]? {
+        var read = hermesRequest("api/config", on: server)
+        read.url?.append(queryItems: [URLQueryItem(name: "profile", value: profile), URLQueryItem(name: "include_defaults", value: "false")])
+        guard case .object(let config) = try await fetch(read, with: urlSession, as: JSONValue.self), case .object(let toolsets) = config["platform_toolsets"] ?? .null, case .array(let list) = toolsets["cli"] ?? .null else { return nil }
+        return list
+    }
+
+    guard let original = try await cli() else {
+        print("crew-test has no explicit platform_toolsets.cli; nothing to probe")
+        exit(1)
+    }
+    print("original cli: \(original)")
+    let store = BotConnections(profile: profile)
+    do {
+        try await store.add(["name": .string("deepwiki"), "env": .object([:])], catalog: true, on: server, with: urlSession)
+        check(try await cli() == original + [.string("deepwiki")], "adding deepwiki lists it after the existing entries")
+        let raw = try await rawConfigText(of: profile, on: server, with: urlSession)
+        let listText = String(decoding: try JSONEncoder().encode(JSONValue.array(try await cli() ?? [])), as: UTF8.self)
+        try Data("{\"platform_toolsets\":{\"cli\":\(listText)},\"mcp_servers\":\(jsonMembers(raw[...]).first { $0.key == "\"mcp_servers\"" }?.value ?? "{}")}\n".utf8).write(to: toolListFixture)
+        print("recorded \(toolListFixture.lastPathComponent)")
+
+        await store.setEnabled(false, for: "deepwiki", on: server, with: urlSession)
+        check(try await cli() == original, "disabling drops it from the list")
+        await store.setEnabled(true, for: "deepwiki", on: server, with: urlSession)
+        check(try await cli() == original + [.string("deepwiki")], "enabling lists it again")
+        try await syncToolList(of: profile, on: server, with: urlSession)
+        check(try await cli() == original + [.string("deepwiki")], "a second sync changes nothing")
+    } catch {
+        check(false, "probe step threw: \(error)")
+    }
+
+    await store.remove("deepwiki", on: server, with: urlSession)
+    check(try await cli() == original, "removing restores the original list")
+    var restore = hermesRequest("api/config", on: server)
+    restore.url?.append(queryItems: [URLQueryItem(name: "profile", value: profile)])
+    restore.httpMethod = "PUT"
+    restore.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    restore.httpBody = try JSONEncoder().encode(JSONValue.object(["config": .object(["platform_toolsets": .object(["cli": .array(original)])])]))
+    _ = try await fetch(restore, with: urlSession, as: JSONValue.self)
+    check(try await listedServers().isEmpty, "crew-test ends with no servers")
+    await gateway.disconnect()
+    print(failures.isEmpty ? "PROBE PASSED" : "PROBE FAILED: \(failures.count)")
+    exit(failures.isEmpty ? 0 : 1)
+}
+
 if CommandLine.arguments.contains("addto") {
     let targets = ["crew-test-add-a", "crew-test-add-b"]
     let targetFixture = URL(fileURLWithPath: #filePath).appending(path: "../../fixtures/mcp/config-raw-target.v0.23.1.json").standardized

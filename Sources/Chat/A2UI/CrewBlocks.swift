@@ -130,17 +130,19 @@ struct CrewBadge: View {
 struct CrewTable: View {
     let columns: [AttributedString]
     let rows: [[AttributedString]]
+    let cellWidthFraction: CGFloat?
 
     @State private var width: CGFloat = 0
     @State private var natural: CGFloat = 0
 
-    init(columns: [AttributedString], rows: [[AttributedString]]) {
+    init(columns: [AttributedString], rows: [[AttributedString]], cellWidthFraction: CGFloat? = nil) {
         self.columns = columns
         self.rows = rows
+        self.cellWidthFraction = cellWidthFraction
     }
 
     init(_ table: MarkdownTable) {
-        self.init(columns: table.rows.first ?? [], rows: Array(table.rows.dropFirst()))
+        self.init(columns: table.rows.first ?? [], rows: Array(table.rows.dropFirst()), cellWidthFraction: 0.45)
     }
 
     init(node: Node) {
@@ -154,7 +156,7 @@ struct CrewTable: View {
         let numeric = columns.indices.map { column in
             rows.allSatisfy { row in column >= row.count || row[column].characters.first.map { $0.isNumber || "-+−$€£¥".contains($0) } ?? true }
         }
-        let cap = width > 0 ? min(240, width * 0.45) : 240
+        let cap = cellWidthFraction.map { width > 0 ? min(240, width * $0) : 240 } ?? 240
         let grid = Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 12) {
             GridRow {
                 ForEach(columns.indices, id: \.self) { index in

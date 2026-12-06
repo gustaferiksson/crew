@@ -287,6 +287,7 @@ targets:
       - Sources/Chat/A2UI/CrewComponents.swift
       - Sources/Chat/A2UI/CrewBlocks.swift
       - Sources/Chat/A2UI/TableWidth.swift
+      - Sources/Chat/A2UI/WidthCap.swift
       - Sources/Chat/A2UI/CrewChartMap.swift
       - Sources/Chat/A2UI/CrewCarousel.swift
       - Sources/Chat/A2UI/CrewStat.swift

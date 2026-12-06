@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum ChatFixture {
-    case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions
+    case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions, markdownTable
     case composerLine, composerLines, composerRunning, composerRunningText, steer, steerTaken, waiting, busyElsewhere, subagentWorking, teammateWaits, teammateWaitsFailed
     case payment, paymentHolding, paymentApproved, paymentLoading, paymentFailed, paymentUnverified, paymentPunycode, paymentCountdown, paymentNotice, paymentOffer, paymentOfferHistory, paymentReceipts
     case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut
@@ -122,7 +122,7 @@ enum ChatFixture {
         if self == .a2uiUpdates { return Transcript(turns: Self.a2uiUpdateTurns(now)) }
         if [.a2uiServings, .a2uiServingsScaled].contains(self) { return Transcript(turns: Self.a2uiServingsTurns(now, servings: self == .a2uiServings ? 4 : 3)) }
         if self == .a2uiStreaming { return Transcript(turns: Self.a2uiStreamingTurns(now)) }
-        if self == .reactions { return Self.recordedRows().map { Transcript(history: $0).visible } ?? Transcript() }
+        if [.reactions, .markdownTable].contains(self) { return Self.recordedRows().map { Transcript(history: $0).visible } ?? Transcript() }
         if self == .a2uiSaved { return Self.recordedRows().map { Transcript(history: $0) } ?? Transcript() }
         if self == .a2uiTimer { return Transcript(turns: Self.a2uiTimerTurns(now)) }
         if self == .a2uiShopping { return Transcript(turns: Self.a2uiShoppingTurns(now)) }

@@ -73,6 +73,8 @@ private struct MarkdownBlockView: View {
         case .rule:
             Divider()
                 .padding(.vertical, 4)
+        case .table(let table):
+            CrewTable(table)
         }
     }
 }

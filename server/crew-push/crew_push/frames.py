@@ -9,7 +9,7 @@ SHOPIFY_PCI = "https://checkout.pci.shopifyinc.com"
 CARD_FIELDS_BY = {SHOPIFY_PCI: "Card fields by Shopify"}
 SLOT = "data-hermes-vault-slot"
 CHECKOUT_SECONDS = 15 * 60
-checkouts: dict[str, tuple[list[str], threading.Timer]] = {}
+checkouts: dict[tuple[str, ...], threading.Timer] = {}
 checkouts_lock = threading.Lock()
 
 
@@ -66,32 +66,30 @@ def page_values(secret: dict[str, Any]) -> list[str]:
         f"{month}{year}", f"{month}/{year}", f"{month} / {year}"]
 
 
-def hold_checkout(session_id: str, values: list[str]) -> None:
+def hold_checkout(values: tuple[str, ...]) -> None:
     from agent.redact import register_vault_redaction_value
 
-    timer = threading.Timer(CHECKOUT_SECONDS, contextvars.copy_context().run, [release_checkout, session_id])
+    timer = threading.Timer(CHECKOUT_SECONDS, contextvars.copy_context().run, [release_checkout, values])
     timer.daemon = True
     with checkouts_lock:
-        previous = checkouts.pop(session_id, None)
-        checkouts[session_id] = (values, timer)
+        previous = checkouts.pop(values, None)
+        checkouts[values] = timer
     if previous:
-        previous[1].cancel()
+        previous.cancel()
     for value in values:
         register_vault_redaction_value(value)
     timer.start()
 
 
-def release_checkout(session_id: str) -> None:
+def release_checkout(values: tuple[str, ...]) -> None:
     with checkouts_lock:
-        released = checkouts.pop(session_id, None)
-        if released is None:
+        if checkouts.pop(values, None) is None:
             return
         from agent.redact import clear_vault_redaction_values, register_vault_redaction_value
         from agent.redact_vault_values import vault_scope, vault_values
 
-        released[1].cancel()
-        held = {value for values, _ in checkouts.values() for value in values}
-        keep = [value for value in vault_values(vault_scope()) if value in held or value not in released[0]]
+        held = {value for other in checkouts for value in other}
+        keep = [value for value in vault_values(vault_scope()) if value in held or value not in values]
         clear_vault_redaction_values()
         for value in keep:
             register_vault_redaction_value(value)
@@ -160,7 +158,7 @@ def type_into(cdp: Any, session_id: str, nonce: str, fill: dict[str, Any]) -> No
         raise FrameFillError("error")
 
 
-def fill(task_id: str, origin: str, secret: dict[str, Any], session_id: str = "") -> list[str]:
+def fill(task_id: str, origin: str, secret: dict[str, Any]) -> list[str]:
     from agent.redact import register_vault_redaction_value
     from agent.vault_store import normalize_origin
     from tools.browser_supervisor import SUPERVISOR_REGISTRY
@@ -181,7 +179,7 @@ def fill(task_id: str, origin: str, secret: dict[str, Any], session_id: str = ""
         identifying = identifying_values(secret)
         for value in identifying:
             register_vault_redaction_value(value)
-        hold_checkout(session_id, [value for value in page_values(secret) if value not in identifying])
+        hold_checkout(tuple(value for value in page_values(secret) if value not in identifying))
         for session_id, planned in fills:
             try:
                 type_into(cdp, session_id, nonce, planned)

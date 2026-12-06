@@ -532,20 +532,15 @@ def test_an_approved_fill_types_into_the_shops_own_card_frames(push: CrewPush, h
     assert shop_result(push) is None and shopify.typed == TYPED
 
 
-def test_checkout_values_are_redacted_only_until_the_fill_turn_ends(push: CrewPush, hermes: Hermes,
-                                                                  shopify: FakeCDP) -> None:
+def test_a_turn_end_keeps_the_checkout_values_masked(push: CrewPush, hermes: Hermes, shopify: FakeCDP) -> None:
     approve_shop(push, hermes)
-    hermes.redacted.append("hunter2")
     shop_result(push)
-    assert CHECKOUT <= set(hermes.redacted)
-    push.on_session_end(session_id="another-session", completed=True)
-    assert CHECKOUT <= set(hermes.redacted)
     push.on_session_end(session_id=SESSION, completed=True)
-    assert set(hermes.redacted) == {*IDENTIFYING, "hunter2"}
+    assert CHECKOUT <= set(hermes.redacted)
 
 
-def test_checkout_values_are_dropped_after_fifteen_minutes_without_a_turn_end(
-        push: CrewPush, hermes: Hermes, shopify: FakeCDP, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_checkout_values_are_dropped_after_fifteen_minutes(push: CrewPush, hermes: Hermes, shopify: FakeCDP,
+                                                           monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(frames, "CHECKOUT_SECONDS", 0.05)
     approve_shop(push, hermes)
     hermes.redacted.append("hunter2")

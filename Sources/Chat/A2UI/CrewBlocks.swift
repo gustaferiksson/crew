@@ -128,17 +128,35 @@ struct CrewBadge: View {
 }
 
 struct CrewTable: View {
-    let node: Node
+    let columns: [AttributedString]
+    let rows: [[AttributedString]]
+    let cellWidthFraction: CGFloat?
 
     @State private var width: CGFloat = 0
     @State private var natural: CGFloat = 0
 
+    init(columns: [AttributedString], rows: [[AttributedString]], cellWidthFraction: CGFloat? = nil) {
+        self.columns = columns
+        self.rows = rows
+        self.cellWidthFraction = cellWidthFraction
+    }
+
+    init(_ table: MarkdownTable) {
+        self.init(columns: table.rows.first ?? [], rows: Array(table.rows.dropFirst()), cellWidthFraction: 0.45)
+    }
+
+    init(node: Node) {
+        self.init(
+            columns: (node.array(for: "columns") ?? []).map { AttributedString($0 as? String ?? "") },
+            rows: (node.array(for: "rows") ?? []).map { (($0 as? ResolvedArray)?.elements ?? []).map { AttributedString($0 as? String ?? "") } }
+        )
+    }
+
     var body: some View {
-        let columns = (node.array(for: "columns") ?? []).map { $0 as? String ?? "" }
-        let rows = (node.array(for: "rows") ?? []).map { (($0 as? ResolvedArray)?.elements ?? []).map { $0 as? String ?? "" } }
         let numeric = columns.indices.map { column in
-            rows.allSatisfy { row in column >= row.count || row[column].first.map { $0.isNumber || "-+−$€£¥".contains($0) } ?? true }
+            rows.allSatisfy { row in column >= row.count || row[column].characters.first.map { $0.isNumber || "-+−$€£¥".contains($0) } ?? true }
         }
+        let cap = cellWidthFraction.map { width > 0 ? min(240, width * $0) : 240 } ?? 240
         let grid = Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 12) {
             GridRow {
                 ForEach(columns.indices, id: \.self) { index in
@@ -154,17 +172,18 @@ struct CrewTable: View {
             }
             ForEach(rows.indices, id: \.self) { row in
                 Divider()
-                GridRow {
+                GridRow(alignment: .top) {
                     ForEach(rows[row].indices, id: \.self) { column in
                         if column > 0 {
                             Color.clear.frame(minWidth: 12, maxWidth: .infinity, maxHeight: 0)
                         }
-                        Text(rows[row][column])
-                            .font(.subheadline)
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .fontWeight(column == 0 ? .medium : .regular)
-                            .fixedSize()
+                        WidthCap(cap: cap) {
+                            Text(rows[row][column])
+                                .font(.subheadline)
+                                .monospacedDigit()
+                                .contentTransition(.numericText())
+                                .fontWeight(column == 0 ? .medium : .regular)
+                        }
                     }
                 }
             }

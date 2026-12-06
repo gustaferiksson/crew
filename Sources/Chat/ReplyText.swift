@@ -12,6 +12,8 @@ struct ReplyText: View {
                     ReplySegmentText(text: text, source: source, offset: offset)
                 case .card(let block):
                     SurfaceBlock(source: block)
+                case .table(let table):
+                    CrewTable(table)
                 }
             }
         }
@@ -35,6 +37,8 @@ struct ReplyText: View {
                         SelectableText(text: text, startsSelected: offset == firstText, isSelecting: selection)
                     case .card(let block):
                         SurfaceBlock(source: block)
+                    case .table(let table):
+                        CrewTable(table)
                     }
                 }
             }

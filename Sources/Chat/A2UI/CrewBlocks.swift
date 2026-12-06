@@ -128,16 +128,31 @@ struct CrewBadge: View {
 }
 
 struct CrewTable: View {
-    let node: Node
+    let columns: [AttributedString]
+    let rows: [[AttributedString]]
 
     @State private var width: CGFloat = 0
     @State private var natural: CGFloat = 0
 
+    init(columns: [AttributedString], rows: [[AttributedString]]) {
+        self.columns = columns
+        self.rows = rows
+    }
+
+    init(_ table: MarkdownTable) {
+        self.init(columns: table.rows.first ?? [], rows: Array(table.rows.dropFirst()))
+    }
+
+    init(node: Node) {
+        self.init(
+            columns: (node.array(for: "columns") ?? []).map { AttributedString($0 as? String ?? "") },
+            rows: (node.array(for: "rows") ?? []).map { (($0 as? ResolvedArray)?.elements ?? []).map { AttributedString($0 as? String ?? "") } }
+        )
+    }
+
     var body: some View {
-        let columns = (node.array(for: "columns") ?? []).map { $0 as? String ?? "" }
-        let rows = (node.array(for: "rows") ?? []).map { (($0 as? ResolvedArray)?.elements ?? []).map { $0 as? String ?? "" } }
         let numeric = columns.indices.map { column in
-            rows.allSatisfy { row in column >= row.count || row[column].first.map { $0.isNumber || "-+−$€£¥".contains($0) } ?? true }
+            rows.allSatisfy { row in column >= row.count || row[column].characters.first.map { $0.isNumber || "-+−$€£¥".contains($0) } ?? true }
         }
         let grid = Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 12) {
             GridRow {

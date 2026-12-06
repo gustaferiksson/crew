@@ -16,6 +16,7 @@ nonisolated private let secondaryText = UIColor.secondaryLabel
 nonisolated enum ReplySegment {
     case text(NSAttributedString)
     case card(String)
+    case table(MarkdownTable)
 }
 
 extension NSAttributedString.Key {
@@ -33,11 +34,18 @@ nonisolated func buildReplySegments(from source: String) -> [ReplySegment] {
     let text = NSMutableAttributedString()
     var previous: MarkdownBlock.Kind?
     for block in markdownBlocks(from: source) {
-        if block.kind == .code(language: "a2ui") {
+        let standalone: ReplySegment? = if block.kind == .code(language: "a2ui") {
+            .card(String(block.content.characters).trimmingCharacters(in: .newlines))
+        } else if case .table(let table) = block.kind {
+            .table(table)
+        } else {
+            nil
+        }
+        if let standalone {
             if text.length > 0 { segments.append(.text(NSAttributedString(attributedString: text))) }
             text.setAttributedString(NSAttributedString())
             previous = nil
-            segments.append(.card(String(block.content.characters).trimmingCharacters(in: .newlines)))
+            segments.append(standalone)
             continue
         }
         if text.length > 0 { text.append(NSAttributedString(string: "\n")) }
@@ -59,7 +67,7 @@ nonisolated private func replyParagraphs(_ block: MarkdownBlock, spacing: CGFloa
     let style = NSMutableParagraphStyle()
     style.paragraphSpacingBefore = spacing
     switch block.kind {
-    case .paragraph:
+    case .paragraph, .table:
         return replyInline(block.content, font: body, color: primaryText, style: style)
     case .heading(let level):
         let font = PlatformFont.preferredFont(forTextStyle: level == 1 ? .title2 : level == 2 ? .title3 : .headline)

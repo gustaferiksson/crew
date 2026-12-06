@@ -43,13 +43,17 @@ nonisolated enum BotAnswer: Equatable, Sendable {
     }
 
     static func speech(from reply: String) -> String {
-        markdownBlocks(from: a2uiFenced(reply)).compactMap { block -> String? in
+        let sentence = { (text: String) in text.last.map { ".!?:;".contains($0) } == true ? text : text + "." }
+        return markdownBlocks(from: a2uiFenced(reply)).compactMap { block -> String? in
+            if case .table(let table) = block.kind {
+                let cells = table.rows.joined().map { String($0.characters).trimmingCharacters(in: .whitespacesAndNewlines) }
+                return cells.filter { !$0.isEmpty }.map(sentence).joined(separator: "\n")
+            }
             let text = String(block.content.characters).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !text.isEmpty, block.kind != .rule else { return nil }
             if case .code = block.kind { return nil }
-            let sentence = text.last.map { ".!?:;".contains($0) } == true ? text : text + "."
-            guard case .listItem(let marker, _) = block.kind, marker != "•" else { return sentence }
-            return "\(marker) \(sentence)"
+            guard case .listItem(let marker, _) = block.kind, marker != "•" else { return sentence(text) }
+            return "\(marker) \(sentence(text))"
         }
         .joined(separator: "\n")
     }

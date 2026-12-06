@@ -1,6 +1,7 @@
 import json
 import re
 import sys
+import time
 import types
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -106,7 +107,12 @@ def hermes(monkeypatch: pytest.MonkeyPatch, hermes_root: Path, bot_chat: dict[st
                 token=raw["autocomplete"].split()[-1], control=types.SimpleNamespace(index=raw.get("index", 0)))
             if raw.get("autocomplete") and raw["autocomplete"] != "off" else None,
             select_checkout_fills=select_checkout_fills),
-        "agent.redact": types.SimpleNamespace(register_vault_redaction_value=state.redacted.append),
+        "agent.redact": types.SimpleNamespace(
+            register_vault_redaction_value=lambda value: value in state.redacted or state.redacted.append(value),
+            clear_vault_redaction_values=state.redacted.clear),
+        "agent.redact_vault_values": types.SimpleNamespace(
+            vault_scope=lambda: "scout-home",
+            vault_values=lambda scope: tuple(sorted(state.redacted, key=len, reverse=True))),
         "agent.vault_store": types.SimpleNamespace(
             PAYMENT_FIELDS={"card_number": "cc-number", "cardholder_name": "cc-name", "exp_month": "cc-exp-month",
                             "exp_year": "cc-exp-year", "cvc": "cc-csc"},
@@ -463,6 +469,8 @@ SHOP_FILL = {"action": "fill", "handle": "vault_bombola", "amount": "278 SEK", "
              "reason": "Kevin Murphy Free.Hold 100 g"}
 SHOP_LABEL = "Shopping card •••• 4242 · bombola.se"
 SHOP_COMMAND = f"Fill payment card '{SHOP_LABEL}' on {SHOP}"
+IDENTIFYING = {"4242424242424242", "4242 4242 4242 4242", "4242 424242 424242", "Test Name"}
+CHECKOUT = {"123", "12", "2034", "1234", "12/34", "12 / 34"}
 TYPED = [("frame-3", "4242424242424242"), ("frame-4", "1234"), ("frame-5", "123"), ("frame-8", "Test Name")]
 
 
@@ -518,10 +526,34 @@ def test_an_approved_fill_types_into_the_shops_own_card_frames(push: CrewPush, h
     approve_shop(push, hermes)
     assert shop_result(push) == fixture("fill-card-frames.json")
     assert shopify.typed == TYPED and shopify.sessions == {}
-    assert set(hermes.redacted) == {"4242424242424242", "4242 4242 4242 4242", "4242 424242 424242", "Test Name"}
+    assert set(hermes.redacted) == {*IDENTIFYING, *CHECKOUT}
     [entry] = store.read_list("payments.json")
     assert (entry["fill"], entry["fill_error"]) == ("filled", None) and "frame_report" not in entry
     assert shop_result(push) is None and shopify.typed == TYPED
+
+
+def test_checkout_values_are_redacted_only_until_the_fill_turn_ends(push: CrewPush, hermes: Hermes,
+                                                                  shopify: FakeCDP) -> None:
+    approve_shop(push, hermes)
+    hermes.redacted.append("hunter2")
+    shop_result(push)
+    assert CHECKOUT <= set(hermes.redacted)
+    push.on_session_end(session_id="another-session", completed=True)
+    assert CHECKOUT <= set(hermes.redacted)
+    push.on_session_end(session_id=SESSION, completed=True)
+    assert set(hermes.redacted) == {*IDENTIFYING, "hunter2"}
+
+
+def test_checkout_values_are_dropped_after_fifteen_minutes_without_a_turn_end(
+        push: CrewPush, hermes: Hermes, shopify: FakeCDP, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(frames, "CHECKOUT_SECONDS", 0.05)
+    approve_shop(push, hermes)
+    hermes.redacted.append("hunter2")
+    shop_result(push)
+    deadline = time.monotonic() + 5
+    while CHECKOUT & set(hermes.redacted) and time.monotonic() < deadline:
+        time.sleep(0.01)
+    assert set(hermes.redacted) == {*IDENTIFYING, "hunter2"}
 
 
 @pytest.mark.parametrize("choice", ["deny", "timeout", "cancelled"])

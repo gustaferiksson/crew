@@ -334,7 +334,7 @@ def shop_tab_block(task_id: str, origins: list[str]) -> tuple[dict[str, str] | N
     return no_page_block(origins[0]), ""
 
 
-def fill_card_frames(args: dict[str, Any], entry: dict[str, Any], task_id: str) -> dict[str, Any]:
+def fill_card_frames(args: dict[str, Any], entry: dict[str, Any], task_id: str, session_id: str) -> dict[str, Any]:
     secret: dict[str, Any] = {}
     try:
         from agent.vault_backends import backend_for_handle
@@ -349,7 +349,7 @@ def fill_card_frames(args: dict[str, Any], entry: dict[str, Any], task_id: str) 
             return payments.frame_result("error")
         secret = backend.resolve_secret(handle)
         outcome = json.loads(_fenced_page_op(task_id, lambda: json.dumps(
-            {"fields": frames.fill(task_id, entry["origin"], secret)})))
+            {"fields": frames.fill(task_id, entry["origin"], secret, session_id)})))
     except frames.FrameFillError as error:
         log.warning("crew-push: card frame fill stopped: %s (field %s)", error.code, error.token or "none")
         return payments.frame_result(error.code, error.filled)
@@ -447,6 +447,7 @@ class CrewPush:
     def on_session_end(self, *, session_id: str = "", turn_id: str = "", completed: bool = False,
                        failed: bool = False, interrupted: bool = False, turn_exit_reason: str = "",
                        platform: str = "", **_: Any) -> None:
+        frames.release_checkout(session_id)
         with self.lock:
             reply = self.replies.pop(session_id, "")
             from_agent = self.agent_turns.pop(session_id, False)
@@ -630,7 +631,7 @@ class CrewPush:
                 return None
             if entry.get("card_fields") and entry["state"] == "approved" \
                     and payments.fill_outcome(raw) == ("not_filled", "no_fields"):
-                raw = fill_card_frames(args, entry, task_id or "default")
+                raw = fill_card_frames(args, entry, task_id or "default", session_id)
             decorated = payments.decorate(raw, entry)
             payments.update(entry["request_id"], fill=decorated["crew_payment"]["fill"],
                             fill_error=decorated["crew_payment"]["fill_error"])

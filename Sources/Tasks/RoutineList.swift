@@ -31,8 +31,10 @@ struct RoutineList: View {
             } else {
                 Section {
                     ForEach(store.jobs) { job in
-                        RoutineRow(job: job, room: roomLabel(job.destination), isRunning: store.isRunning(job), isStopping: store.stopping.contains(job.id), isBusy: store.inFlight.contains(job.id)) {
+                        RoutineRow(job: job, room: roomLabel(job.destination), isRunning: store.isRunning(job), isStopping: store.stopping.contains(job.id), isBusy: store.inFlight.contains(job.id), isDeleting: Binding { pendingDeletion?.id == job.id } set: { if !$0 { pendingDeletion = nil } }) {
                             Task { await store.stop(job) }
+                        } onDelete: {
+                            Task { await store.delete(job) }
                         } actions: {
                             actions(job)
                         }
@@ -52,11 +54,6 @@ struct RoutineList: View {
                     Button("New Routine", systemImage: "plus", action: onCreate)
                 }
             }
-        }
-        .confirmationDialog("Delete \(pendingDeletion?.title ?? "")?", isPresented: Binding { pendingDeletion != nil } set: { if !$0 { pendingDeletion = nil } }, presenting: pendingDeletion) { job in
-            Button("Delete Routine", role: .destructive) { Task { await store.delete(job) } }
-        } message: { _ in
-            Text("It stops running and is removed from the server.")
         }
         .alert(store.alert?.title ?? "", isPresented: Binding { store.alert != nil } set: { if !$0 { store.alert = nil } }, presenting: store.alert) { _ in
             Button("OK", role: .cancel) {}
@@ -93,7 +90,9 @@ private struct RoutineRow<Actions: View>: View {
     let isRunning: Bool
     let isStopping: Bool
     let isBusy: Bool
+    @Binding var isDeleting: Bool
     let onStop: () -> Void
+    let onDelete: () -> Void
     @ViewBuilder let actions: Actions
 
     #if os(iOS)
@@ -193,6 +192,11 @@ private struct RoutineRow<Actions: View>: View {
                     .menuIndicator(.hidden)
                     .buttonStyle(.borderless)
                     .fixedSize()
+                    .confirmationDialog("Delete \(job.title)?", isPresented: $isDeleting) {
+                        Button("Delete Routine", role: .destructive, action: onDelete)
+                    } message: {
+                        Text("It stops running and is removed from the server.")
+                    }
                 }
             }
         }

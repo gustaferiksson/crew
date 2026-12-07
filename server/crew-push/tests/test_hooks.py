@@ -28,6 +28,9 @@ def hermes_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
             list_gateway_approvals=lambda key: [{"request_id": "old"}, {"request_id": "c0ffee"}] if key == SESSION else []),
         "cron": types.ModuleType("cron"),
         "cron.jobs": types.SimpleNamespace(get_job=lambda job_id: {"name": "Morning brief"} if job_id == "a1b2" else None),
+        "gateway": types.ModuleType("gateway"),
+        "gateway.response_filters": types.SimpleNamespace(
+            is_autonomous_silence_response=lambda text: text.strip().startswith("[SILENT]")),
         "hermes_cli.profiles": types.SimpleNamespace(
             get_profile_dir=Path,
             read_profile_meta=lambda directory: {"bot_title": "Atlas" if directory.name == "atlas" else ""}),
@@ -178,6 +181,25 @@ def test_routine_names_its_job_from_the_running_cron_execution(device, enqueued:
     turn(push, reply="Nothing new.", platform="cron", session_id="local-0e554aa9d4245add6891ddb6edc5ce1a")
     [(_, _, payload)] = enqueued
     assert payload["aps"]["alert"] == {"title": "Atlas", "subtitle": "Evening digest", "body": "Nothing new."}
+
+
+TRIAGE_SESSION = "cron_649a16f88daa_20261207_180000"
+TRIAGE_STATUS = "Triage klar: 0 nya mejl, inget att rapportera."
+
+
+@pytest.mark.parametrize("delivers, reply, end, pushes", [
+    ((), TRIAGE_STATUS, {}, False),
+    ((), TRIAGE_STATUS, {"completed": False, "failed": True}, True),
+    (("telegram",), TRIAGE_STATUS, {}, True),
+    (("telegram",), "[SILENT] " + TRIAGE_STATUS, {}, False),
+    (None, TRIAGE_STATUS, {}, True),
+], ids=["deliver-local", "failed-local-run", "delivered", "silent-marker", "outside-cron-run"])
+def test_routine_follows_hermes_delivery(device, enqueued: list, hermes_helpers: None, delivers: tuple | None,
+                                         reply: str, end: dict, pushes: bool) -> None:
+    device(routines=True)
+    push = CrewPush(profile="vera", delivery_platforms=lambda: delivers)
+    turn(push, reply=reply, platform="cron", session_id=TRIAGE_SESSION, **end)
+    assert bool(enqueued) is pushes
 
 
 def test_previews_off_sends_generic_text(device, enqueued: list) -> None:

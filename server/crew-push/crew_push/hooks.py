@@ -393,8 +393,9 @@ def quiet(hook: Callable[..., Any]) -> Callable[..., Any]:
 class CrewPush:
     is_crew_push = True
 
-    def __init__(self, profile: str) -> None:
+    def __init__(self, profile: str, delivery_platforms: Callable[[], tuple[str, ...] | None] | None = None) -> None:
         self.profile = profile or "default"
+        self.delivery_platforms = delivery_platforms
         self.lock = threading.Lock()
         self.platforms = Recent()
         self.replies = Recent()
@@ -456,6 +457,8 @@ class CrewPush:
         if interrupted or from_agent or session_id in self.subagents:
             return
         if self.platforms.get(session_id) == "cron":
+            if not failed and self.cron_stays_silent(reply):
+                return
             body = plain(reply) or ("The routine failed." if failed else "The routine finished.")
             self.notify("routine", session_id, ref, body=body, subtitle=job_name(session_id))
             return
@@ -464,6 +467,12 @@ class CrewPush:
             return
         if completed and reply:
             self.notify("reply", session_id, ref, body=plain(reply) or KINDS["reply"].generic)
+
+    def cron_stays_silent(self, reply: str) -> bool:
+        from gateway.response_filters import is_autonomous_silence_response
+
+        delivers_nowhere = self.delivery_platforms is not None and self.delivery_platforms() == ()
+        return delivers_nowhere or is_autonomous_silence_response(reply)
 
     def pre_tool_call(self, *, tool_name: str = "", args: Any = None, session_id: str = "",
                       tool_call_id: str = "", task_id: str = "", **_: Any) -> dict[str, str] | None:

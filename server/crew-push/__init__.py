@@ -10,7 +10,8 @@ from crew_push.hooks import HOOK_NAMES, CrewPush  # noqa: E402
 
 
 def register(ctx: Any) -> None:
-    push = CrewPush(profile=getattr(ctx, "profile_name", "") or "default")
+    push = CrewPush(profile=getattr(ctx, "profile_name", "") or "default",
+                    delivery_platforms=getattr(ctx, "cron_delivery_platforms", None))
     for name in HOOK_NAMES:
         ctx.register_hook(name, getattr(push, name))
     undo = serve_every_profile_in_host()

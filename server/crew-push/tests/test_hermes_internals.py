@@ -15,6 +15,7 @@ RETURNED = [
     ("hermes_cli.plugins", "PluginManager", "invoke_hook"),
     ("hermes_cli.plugins", "PluginManager", "has_hook"),
     ("hermes_cli.plugins", "PluginManager", "iter_hook_callbacks"),
+    ("hermes_cli.plugins_context", "PluginContext", "cron_delivery_platforms"),
     ("agent.vault_store", "VaultStore", "list_items"),
     ("agent.vault_store", "VaultStore", "add_item"),
     ("agent.vault_store", "VaultStore", "remove_item"),

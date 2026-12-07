@@ -120,6 +120,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
     @State private var latestActions = LatestChatActions()
     @GestureState private var dragTravel: CGFloat = 0
     @State private var trackpadTravel: CGFloat = 0
+    @State private var isTableScrolling = false
     @State private var timestampWidth: CGFloat = 40
     @State private var surfaces = SurfaceStore()
     @State private var highlighted: Turn.ID?
@@ -220,6 +221,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
 
     private var reveal: CGFloat {
         if presentation.revealsTimestamps { return -timestampWidth }
+        if isTableScrolling { return 0 }
         return -min(max(0, -(dragTravel + trackpadTravel)) / 3, timestampWidth)
     }
 
@@ -362,6 +364,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
             guard earlier == .more, transcript.rows.prefix(earlierLead).contains(where: { ids.contains($0.id) }) else { return }
             actions.loadEarlier()
         }
+        .onPreferenceChange(TableScrolling.self) { isTableScrolling = $0 }
         #if os(iOS)
         .scrollDismissesKeyboard(.interactively)
         .simultaneousGesture(TapGesture().onEnded { transcriptTaps += 1 })

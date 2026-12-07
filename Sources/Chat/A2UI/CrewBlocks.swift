@@ -134,6 +134,7 @@ struct CrewTable: View {
 
     @State private var width: CGFloat = 0
     @State private var natural: CGFloat = 0
+    @State private var isScrolling = false
 
     init(columns: [AttributedString], rows: [[AttributedString]], cellWidthFraction: CGFloat? = nil) {
         self.columns = columns
@@ -195,8 +196,10 @@ struct CrewTable: View {
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+        .onScrollPhaseChange { _, phase in isScrolling = phase != .idle }
         .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
         .preference(key: TableWidth.self, value: natural)
+        .preference(key: TableScrolling.self, value: isScrolling)
     }
 }
 

@@ -216,11 +216,6 @@ struct BotsView: View {
                     .scrollIndicators(.never)
             } else {
                 sidebarList
-                    .safeAreaBar(edge: .top) {
-                        if showsFavourites {
-                            favourites
-                        }
-                    }
                     .searchable(text: $query, placement: .sidebar, prompt: "Search")
             }
         }
@@ -280,6 +275,12 @@ struct BotsView: View {
                 }
                 .listSectionSeparator(.hidden, edges: .top)
             } else if query.isEmpty {
+                if showsFavourites {
+                    favourites
+                        .listRowInsets(EdgeInsets())
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                }
                 ForEach(sections) { section in
                     Section {
                         ForEach(rows(in: section)) { row in

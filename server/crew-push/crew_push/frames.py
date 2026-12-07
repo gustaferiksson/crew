@@ -1,11 +1,16 @@
+import contextvars
 import json
 import secrets
+import threading
 from contextlib import suppress
 from typing import Any
 
 SHOPIFY_PCI = "https://checkout.pci.shopifyinc.com"
 CARD_FIELDS_BY = {SHOPIFY_PCI: "Card fields by Shopify"}
 SLOT = "data-hermes-vault-slot"
+CHECKOUT_SECONDS = 15 * 60
+checkouts: dict[tuple[str, ...], threading.Timer] = {}
+checkouts_lock = threading.Lock()
 
 
 def visible_js(nonce: str) -> str:
@@ -48,13 +53,46 @@ def top_frame(cdp: Any, session_id: str) -> dict[str, Any]:
     return cdp.call("Page.getFrameTree", session_id=session_id)["result"]["frameTree"]["frame"]
 
 
-def page_values(secret: dict[str, Any]) -> list[str]:
+def identifying_values(secret: dict[str, Any]) -> list[str]:
     number = str(secret.get("card_number") or "")
-    month, year = str(secret.get("exp_month") or "").zfill(2), str(secret.get("exp_year") or "")[-2:]
     grouped = " ".join(number[i:i + 4] for i in range(0, len(number), 4))
     amex = f"{number[:4]} {number[4:10]} {number[10:]}"
-    return [str(value) for value in secret.values() if value] + [grouped, amex, f"{month}{year}", f"{month}/{year}",
-                                                                 f"{month} / {year}"]
+    return [value for value in (number, grouped, amex, str(secret.get("cardholder_name") or "")) if value.strip()]
+
+
+def page_values(secret: dict[str, Any]) -> list[str]:
+    month, year = str(secret.get("exp_month") or "").zfill(2), str(secret.get("exp_year") or "")[-2:]
+    return [str(value) for value in secret.values() if value] + identifying_values(secret)[1:3] + [
+        f"{month}{year}", f"{month}/{year}", f"{month} / {year}"]
+
+
+def hold_checkout(values: tuple[str, ...]) -> None:
+    from agent.redact import register_vault_redaction_value
+
+    timer = threading.Timer(CHECKOUT_SECONDS, contextvars.copy_context().run, [release_checkout, values])
+    timer.daemon = True
+    with checkouts_lock:
+        previous = checkouts.pop(values, None)
+        checkouts[values] = timer
+    if previous:
+        previous.cancel()
+    for value in values:
+        register_vault_redaction_value(value)
+    timer.start()
+
+
+def release_checkout(values: tuple[str, ...]) -> None:
+    with checkouts_lock:
+        if checkouts.pop(values, None) is None:
+            return
+        from agent.redact import clear_vault_redaction_values, register_vault_redaction_value
+        from agent.redact_vault_values import vault_scope, vault_values
+
+        held = {value for other in checkouts for value in other}
+        keep = [value for value in vault_values(vault_scope()) if value in held or value not in values]
+        clear_vault_redaction_values()
+        for value in keep:
+            register_vault_redaction_value(value)
 
 
 def attach_card_frames(cdp: Any, top_id: str, sessions: list[str]) -> None:
@@ -138,8 +176,10 @@ def fill(task_id: str, origin: str, secret: dict[str, Any]) -> list[str]:
     try:
         attach_card_frames(cdp, str(top.get("id") or ""), sessions)
         fills = plan(cdp, sessions, nonce, secret)
-        for value in page_values(secret):
+        identifying = identifying_values(secret)
+        for value in identifying:
             register_vault_redaction_value(value)
+        hold_checkout(tuple(value for value in page_values(secret) if value not in identifying))
         for session_id, planned in fills:
             try:
                 type_into(cdp, session_id, nonce, planned)

@@ -46,6 +46,8 @@ struct BotsView: View {
     @State private var modelsBot: Bot.ID?
     @State private var isNarrow = false
     @State private var showsHidden = Snapshot.requested == .sidebarHidden
+    @State private var favouritesScrolled: CGFloat = 0
+    @State private var favouritesHeight: CGFloat = 0
     @State private var showsActiveOnly = [.sidebarActive, .sidebarActiveEmpty].contains(Snapshot.requested)
     @State private var now = Date.now
     @State private var columns = NavigationSplitViewVisibility.all
@@ -216,9 +218,18 @@ struct BotsView: View {
                     .scrollIndicators(.never)
             } else {
                 sidebarList
-                    .safeAreaBar(edge: .top) {
+                    .contentMargins(.top, showsFavourites ? favouritesHeight : 0, for: .scrollContent)
+                    .onScrollGeometryChange(for: CGFloat.self) { max($0.contentOffset.y + $0.contentInsets.top, 0) } action: { _, offset in
+                        favouritesScrolled = offset
+                    }
+                    .overlay(alignment: .top) {
                         if showsFavourites {
                             favourites
+                                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { favouritesHeight = $0 }
+                                .offset(y: -min(favouritesScrolled, favouritesHeight))
+                                .frame(height: favouritesHeight, alignment: .top)
+                                .clipped()
+                                .allowsHitTesting(favouritesScrolled < favouritesHeight)
                         }
                     }
                     .searchable(text: $query, placement: .sidebar, prompt: "Search")
@@ -591,9 +602,18 @@ struct BotsView: View {
                 .simultaneousGesture(TapGesture(count: 2).onEnded { openWindow(value: bot.id) })
                 #endif
                 #if os(iOS)
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
-                #endif
+                .contextMenu {
+                    menu(for: bot)
+                } preview: {
+                    FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: false)
+                        .environment(store)
+                        .environment(chats)
+                        .frame(width: 120)
+                        .background(.background)
+                }
+                #else
                 .contextMenu { menu(for: bot) }
+                #endif
             }
             ForEach(layout.pinned(groups.rooms)) { room in
                 Button {
@@ -609,9 +629,18 @@ struct BotsView: View {
                     return true
                 }
                 #if os(iOS)
-                .contentShape(.contextMenuPreview, RoundedRectangle(cornerRadius: 16))
-                #endif
+                .contextMenu {
+                    menu(for: room)
+                } preview: {
+                    FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: false)
+                        .environment(store)
+                        .environment(drafts)
+                        .frame(width: 120)
+                        .background(.background)
+                }
+                #else
                 .contextMenu { menu(for: room) }
+                #endif
             }
         }
         .padding(.horizontal, 8)
@@ -906,9 +935,6 @@ private struct FavouriteTile: View {
         .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
         .background(.fill.quaternary.opacity(isSelected ? 1 : 0), in: .rect(cornerRadius: 12))
-        #if os(iOS)
-        .background(.background, in: .rect(cornerRadius: 12))
-        #endif
         .contentShape(.rect(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: [bot.title, bot.role].compactMap { $0 }.joined(separator: ", ")))

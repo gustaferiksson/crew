@@ -23,6 +23,7 @@ CARD = {"card_number": "4242 4242 4242 4242", "exp_month": "12", "exp_year": "20
         "cardholder_name": "Gustaf Eriksson"}
 PAYMENT_FIELDS = ("card_number", "cardholder_name", "exp_month", "exp_year", "cvc", "billing_postal_code")
 BOT_CHAT = "20261013_101512_ab12cd"
+TRIAGE_SESSION = "cron_649a16f88daa_20261207_180000"
 
 
 @pytest.fixture(autouse=True)
@@ -206,3 +207,24 @@ def vaults(monkeypatch: pytest.MonkeyPatch, hermes_root: Path) -> Vaults:
     monkeypatch.setitem(sys.modules, "agent.vault_store", types.SimpleNamespace(VaultStore=VaultStore))
     (hermes_root / "profiles" / "scout").mkdir(parents=True)
     return state
+
+
+@pytest.fixture
+def hermes_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
+    modules = {
+        "agent": types.ModuleType("agent"),
+        "agent.redact": types.SimpleNamespace(redact_sensitive_text=lambda text, force: text.replace("hunter2", "***")),
+        "tools": types.ModuleType("tools"),
+        "tools.approval": types.SimpleNamespace(
+            list_gateway_approvals=lambda key: [{"request_id": "old"}, {"request_id": "c0ffee"}] if key == BOT_CHAT else []),
+        "cron": types.ModuleType("cron"),
+        "cron.jobs": types.SimpleNamespace(get_job=lambda job_id: {"name": "Morning brief"} if job_id == "a1b2" else None),
+        "gateway": types.ModuleType("gateway"),
+        "gateway.response_filters": types.SimpleNamespace(
+            is_autonomous_silence_response=lambda text: text.strip().startswith("[SILENT]")),
+        "hermes_cli.profiles": types.SimpleNamespace(
+            get_profile_dir=Path,
+            read_profile_meta=lambda directory: {"bot_title": "Atlas" if directory.name == "atlas" else ""}),
+    }
+    for name, module in modules.items():
+        monkeypatch.setitem(sys.modules, name, module)

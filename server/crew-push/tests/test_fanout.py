@@ -2,10 +2,9 @@ from typing import Any, Callable
 
 import pytest
 
-from conftest import BOT_CHAT
+from conftest import BOT_CHAT, TRIAGE_SESSION
 from crew_push.fanout import serve_every_profile
 from crew_push.hooks import CrewPush
-from test_hooks import TRIAGE_SESSION, hermes_helpers  # noqa: F401
 
 
 class Dispatch:

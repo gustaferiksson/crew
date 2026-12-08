@@ -74,9 +74,10 @@ def serve_every_profile(manager_class: type, active_profile: Callable[[], str],
     return undo
 
 
-def serve_every_profile_in_host(delivery_platforms: Callable[[], tuple[str, ...] | None] | None = None) -> Callable[[], None] | None:
+def serve_every_profile_in_host() -> Callable[[], None] | None:
     try:
         from hermes_cli.plugins import PluginManager
+        from cron.plugin_api import delivery_platforms
         from hermes_cli.profiles import get_active_profile_name
     except Exception:
         return None

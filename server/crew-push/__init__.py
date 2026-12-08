@@ -14,6 +14,6 @@ def register(ctx: Any) -> None:
                     delivery_platforms=ctx.cron_delivery_platforms)
     for name in HOOK_NAMES:
         ctx.register_hook(name, getattr(push, name))
-    undo = serve_every_profile_in_host()
+    undo = serve_every_profile_in_host(ctx.cron_delivery_platforms)
     if undo is not None:
         ctx.on_unload(undo)

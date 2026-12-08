@@ -1,8 +1,11 @@
 from typing import Any, Callable
 
+import pytest
+
 from conftest import BOT_CHAT
 from crew_push.fanout import serve_every_profile
 from crew_push.hooks import CrewPush
+from test_hooks import TRIAGE_SESSION, hermes_helpers  # noqa: F401
 
 
 class Dispatch:
@@ -30,7 +33,7 @@ def turn(manager: Manager) -> None:
 def test_profile_without_own_copy_is_served(device, enqueued: list) -> None:
     device()
     profile = ["beta"]
-    undo = serve_every_profile(Manager, lambda: profile[0])
+    undo = serve_every_profile(Manager, lambda: profile[0], lambda: None)
     assert undo is not None
     try:
         manager = Manager()
@@ -39,16 +42,33 @@ def test_profile_without_own_copy_is_served(device, enqueued: list) -> None:
         turn(manager)
         [(_, _, payload)] = enqueued
         assert payload["crew"]["profile"] == "beta"
-        assert serve_every_profile(Manager, lambda: "other") is None
+        assert serve_every_profile(Manager, lambda: "other", lambda: None) is None
     finally:
         undo()
     assert "invoke_hook" not in Manager.__dict__ and "has_hook" not in Manager.__dict__
     assert Manager().has_hook("on_session_end") is False
 
 
+@pytest.mark.parametrize(("delivers", "pushes"), [((), False), (("telegram",), True)], ids=["deliver-local", "delivered"])
+def test_profile_without_own_copy_follows_hermes_delivery(device, enqueued: list, hermes_helpers: None,
+                                                          delivers: tuple, pushes: bool) -> None:
+    device(routines=True)
+    undo = serve_every_profile(Manager, lambda: "vera", lambda: delivers)
+    assert undo is not None
+    try:
+        manager = Manager()
+        manager.invoke_hook("pre_llm_call", session_id=TRIAGE_SESSION, platform="cron", user_message="hi")
+        manager.invoke_hook("post_llm_call", session_id=TRIAGE_SESSION, assistant_response="Triage klar: 0 nya mejl.")
+        manager.invoke_hook("on_session_end", session_id=TRIAGE_SESSION, turn_id="t1", completed=True, failed=False,
+                            interrupted=False, platform="cron")
+        assert bool(enqueued) is pushes
+    finally:
+        undo()
+
+
 def test_profile_with_own_copy_is_not_doubled(device, enqueued: list) -> None:
     device()
-    undo = serve_every_profile(Manager, lambda: "atlas")
+    undo = serve_every_profile(Manager, lambda: "atlas", lambda: None)
     assert undo is not None
     try:
         manager = Manager()
@@ -64,5 +84,5 @@ def test_profile_with_own_copy_is_not_doubled(device, enqueued: list) -> None:
 def test_host_without_dispatch_methods_is_left_alone() -> None:
     class Bare:
         pass
-    assert serve_every_profile(Bare, lambda: "default") is None
+    assert serve_every_profile(Bare, lambda: "default", lambda: None) is None
     assert not hasattr(Bare, "invoke_hook")

@@ -919,7 +919,7 @@ class Manager:
 
 def test_fanout_returns_blocks_and_fails_closed(device, hermes: Hermes, monkeypatch: pytest.MonkeyPatch) -> None:
     device()
-    undo = serve_every_profile(Manager, lambda: "scout")
+    undo = serve_every_profile(Manager, lambda: "scout", lambda: None)
     assert undo is not None
     try:
         manager = Manager()

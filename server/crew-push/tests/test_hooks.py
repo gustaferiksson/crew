@@ -6,7 +6,7 @@ from typing import Any
 
 import pytest
 
-from conftest import BOT_CHAT
+from conftest import BOT_CHAT, TRIAGE_SESSION
 from crew_push.hooks import CrewPush, plain
 
 SESSION = BOT_CHAT
@@ -16,27 +16,6 @@ SESSION = BOT_CHAT
 def push(device) -> CrewPush:
     device()
     return CrewPush(profile="atlas")
-
-
-@pytest.fixture
-def hermes_helpers(monkeypatch: pytest.MonkeyPatch) -> None:
-    modules = {
-        "agent": types.ModuleType("agent"),
-        "agent.redact": types.SimpleNamespace(redact_sensitive_text=lambda text, force: text.replace("hunter2", "***")),
-        "tools": types.ModuleType("tools"),
-        "tools.approval": types.SimpleNamespace(
-            list_gateway_approvals=lambda key: [{"request_id": "old"}, {"request_id": "c0ffee"}] if key == SESSION else []),
-        "cron": types.ModuleType("cron"),
-        "cron.jobs": types.SimpleNamespace(get_job=lambda job_id: {"name": "Morning brief"} if job_id == "a1b2" else None),
-        "gateway": types.ModuleType("gateway"),
-        "gateway.response_filters": types.SimpleNamespace(
-            is_autonomous_silence_response=lambda text: text.strip().startswith("[SILENT]")),
-        "hermes_cli.profiles": types.SimpleNamespace(
-            get_profile_dir=Path,
-            read_profile_meta=lambda directory: {"bot_title": "Atlas" if directory.name == "atlas" else ""}),
-    }
-    for name, module in modules.items():
-        monkeypatch.setitem(sys.modules, name, module)
 
 
 def turn(push: CrewPush, reply: str = "**Done.** See `out.txt`.", platform: str = "tui",
@@ -183,7 +162,6 @@ def test_routine_names_its_job_from_the_running_cron_execution(device, enqueued:
     assert payload["aps"]["alert"] == {"title": "Atlas", "subtitle": "Evening digest", "body": "Nothing new."}
 
 
-TRIAGE_SESSION = "cron_649a16f88daa_20261207_180000"
 TRIAGE_STATUS = "Triage klar: 0 nya mejl, inget att rapportera."
 
 

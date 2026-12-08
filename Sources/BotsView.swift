@@ -219,7 +219,7 @@ struct BotsView: View {
             } else {
                 sidebarList
                     .contentMargins(.top, showsFavourites ? favouritesHeight : 0, for: .scrollContent)
-                    .onScrollGeometryChange(for: CGFloat.self) { max($0.contentOffset.y + $0.contentInsets.top, 0) } action: { _, offset in
+                    .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
                         favouritesScrolled = offset
                     }
                     .overlay(alignment: .top) {
@@ -228,7 +228,7 @@ struct BotsView: View {
                                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { favouritesHeight = $0 }
                                 .offset(y: -min(favouritesScrolled, favouritesHeight))
                                 .frame(height: favouritesHeight, alignment: .top)
-                                .clipped()
+                                .mask { Rectangle().padding(.bottom, -500) }
                                 .allowsHitTesting(favouritesScrolled < favouritesHeight)
                         }
                     }

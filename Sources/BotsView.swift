@@ -223,7 +223,7 @@ struct BotsView: View {
                 sidebarList
                     #if os(macOS)
                     .focused($listFocused)
-                    .defaultFocus($listFocused, true)
+                    .task { listFocused = true }
                     .safeAreaBar(edge: .top) {
                         if showsFavourites {
                             favourites

@@ -18,9 +18,12 @@ struct ConnectionPill: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(connection.state == .connecting ? "Connecting…" : "Can't reach server")
                     .font(.callout.weight(.semibold))
+                    .lineLimit(1)
                 Text(connection.session?.server.host() ?? "")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
             }
             Spacer(minLength: 8)
             Button("Retry", action: connection.retry)

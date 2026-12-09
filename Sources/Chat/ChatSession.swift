@@ -119,7 +119,7 @@ final class ChatSession: AttachmentSource {
         guard let runtime else { return }
         let seen = subagentEvents
         do {
-            let list = try await gateway.call("subagent.list", ["session_id": runtime.rawValue], as: SubagentList.self)
+            let list = try await gateway.call("subagent.list", ["session_id": runtime.rawValue, "profile": profile], as: SubagentList.self)
             guard seen == subagentEvents, runtime == self.runtime else { return }
             let live = list.subagents.filter(\.isTopLevel)
             if live != subagents { subagents = live }
@@ -190,7 +190,7 @@ final class ChatSession: AttachmentSource {
         transcript.wait(prompt, as: .steer, id: id)
         Task {
             do {
-                _ = try await gateway.call("session.steer", ["session_id": runtime.rawValue, "text": prompt.text], as: JSONValue.self)
+                _ = try await gateway.call("session.steer", ["session_id": runtime.rawValue, "profile": profile, "text": prompt.text], as: JSONValue.self)
             } catch {
                 returned += transcript.dropWaiting { $0.id == id }
                 failure = error.localizedDescription
@@ -211,7 +211,7 @@ final class ChatSession: AttachmentSource {
         let mine = emoji.map { [Reaction(emoji: $0, author: "user")] } ?? []
         transcript.setReactions(before.filter { $0.author != "user" } + mine, on: side, row: nil, in: id)
         let target: [String: JSONValue] = row.map { ["row_id": .number(Double($0))] } ?? ["newest_role": .string(side == .prompt ? "user" : "assistant")]
-        let params = target.merging(["session_id": .string(runtime.rawValue), "emoji": emoji.map(JSONValue.string) ?? .null, "author": .string("user")]) { $1 }
+        let params = target.merging(["session_id": .string(runtime.rawValue), "profile": .string(profile), "emoji": emoji.map(JSONValue.string) ?? .null, "author": .string("user")]) { $1 }
         Task {
             do {
                 let reply = try await gateway.call("message.react", params, as: ReactReply.self)
@@ -233,7 +233,7 @@ final class ChatSession: AttachmentSource {
         transcript.begin(remote: text, displayKind: "hidden", at: .now)
         Task {
             do {
-                _ = try await gateway.call("prompt.submit", ["session_id": runtime.rawValue, "text": text, "display_kind": "hidden"], as: JSONValue.self)
+                _ = try await gateway.call("prompt.submit", ["session_id": runtime.rawValue, "profile": profile, "text": text, "display_kind": "hidden"], as: JSONValue.self)
             } catch {
                 transcript.apply(.messageComplete(text: "", status: .error, error: error.localizedDescription))
             }
@@ -245,7 +245,7 @@ final class ChatSession: AttachmentSource {
         returned += transcript.dropWaiting { $0.pending != .taken }
         Task {
             do {
-                _ = try await gateway.call("session.interrupt", ["session_id": runtime.rawValue], as: JSONValue.self)
+                _ = try await gateway.call("session.interrupt", ["session_id": runtime.rawValue, "profile": profile], as: JSONValue.self)
             } catch {
                 failure = error.localizedDescription
             }
@@ -261,14 +261,14 @@ final class ChatSession: AttachmentSource {
 
     func compact() async throws -> String? {
         guard let runtime, let stored, !isRunning else { return nil }
-        let reply = try await gateway.call("session.compress", ["session_id": runtime.rawValue], as: CompressReply.self, timeout: .seconds(300))
+        let reply = try await gateway.call("session.compress", ["session_id": runtime.rawValue, "profile": profile], as: CompressReply.self, timeout: .seconds(300))
         let shown = transcript
         pagedSession = nil
         var reloaded = try await merge(latest: try await history(of: stored, profile: profile, on: gateway.server, with: urlSession, limit: BotStore.pageRows), of: stored)
         reloaded.keepCommands(from: shown)
         reloaded.adoptIDs(from: shown)
         transcript = reloaded
-        context = (try? await gateway.call(Self.compactedContextMethod, ["session_id": runtime.rawValue], as: ContextUsage.self)) ?? context
+        context = (try? await gateway.call(Self.compactedContextMethod, ["session_id": runtime.rawValue, "profile": profile], as: ContextUsage.self)) ?? context
         return reply.summary?.headline
     }
 
@@ -276,7 +276,7 @@ final class ChatSession: AttachmentSource {
         guard let runtime, stored != nil, !isRunning else { return }
         Speaker.shared.stop()
         for (method, params) in botChatRetirement(of: runtime) {
-            _ = try await gateway.call(method, params, as: JSONValue.self)
+            _ = try await gateway.call(method, params.merging(["profile": .string(profile)]) { $1 }, as: JSONValue.self)
         }
         stored = nil
         self.runtime = nil
@@ -295,7 +295,7 @@ final class ChatSession: AttachmentSource {
 
     func contextBreakdown() async throws -> [ContextCategory] {
         guard let runtime else { return [] }
-        return try await gateway.call("session.context_breakdown", ["session_id": runtime.rawValue], as: ContextBreakdown.self).categories
+        return try await gateway.call("session.context_breakdown", ["session_id": runtime.rawValue, "profile": profile], as: ContextBreakdown.self).categories
     }
 
     func respond(to id: ApprovalRequest.ID, with choice: ApprovalChoice, reason: String? = nil) {
@@ -314,7 +314,7 @@ final class ChatSession: AttachmentSource {
         payments[id]?.failure = nil
         Task {
             do {
-                let reply = try await gateway.call("approval.respond", ApprovalRespondParams(sessionID: runtime, choice: choice.rawValue, requestID: requestID), as: ApprovalRespondReply.self)
+                let reply = try await gateway.call("approval.respond", ApprovalRespondParams(sessionID: runtime, profile: profile, choice: choice.rawValue, requestID: requestID), as: ApprovalRespondReply.self)
                 if choice == .once, reply.resolved == 0 {
                     let details = try? await paymentsCall("payments/requests/\(requestID)", on: gateway.server, with: urlSession, as: PaymentDetails.self)
                     if details?.state != .approved { payments[id]?.isApproved = false }
@@ -406,7 +406,7 @@ final class ChatSession: AttachmentSource {
 
     func completePath(_ word: String) async -> [PathCompletion] {
         guard let runtime else { return [] }
-        return (try? await gateway.call("complete.path", ["session_id": runtime.rawValue, "word": word], as: PathCompletions.self).items) ?? []
+        return (try? await gateway.call("complete.path", ["session_id": runtime.rawValue, "profile": profile, "word": word], as: PathCompletions.self).items) ?? []
     }
 
     private func submit(_ prompt: Prompt) {
@@ -418,7 +418,7 @@ final class ChatSession: AttachmentSource {
         transcript.begin(prompt: prompt.text, attachments: prompt.attachments, id: id)
         Task {
             do {
-                try await submitPrompt(prompt.payload ?? prompt.text + prompt.mentionNote, attachments: prompt.attachments, in: runtime, via: gateway)
+                try await submitPrompt(prompt.payload ?? prompt.text + prompt.mentionNote, attachments: prompt.attachments, in: runtime, profile: profile, via: gateway)
             } catch GatewayError.rpc(Self.ownerBusyCode, let message) where message.hasPrefix(Self.ownerBusyPrefix) {
                 transcript.requeue(prompt, replacing: id)
                 busySince = .now
@@ -434,7 +434,7 @@ final class ChatSession: AttachmentSource {
         Task {
             do {
                 if command.isSkill {
-                    let reply = try await gateway.call("command.dispatch", ["session_id": runtime.rawValue, "name": String(command.name.dropFirst()), "arg": arg], as: SlashReply.self)
+                    let reply = try await gateway.call("command.dispatch", ["session_id": runtime.rawValue, "profile": profile, "name": String(command.name.dropFirst()), "arg": arg], as: SlashReply.self)
                     return try await perform(reply, command: id)
                 }
                 if command.name == "/compress" {
@@ -443,7 +443,7 @@ final class ChatSession: AttachmentSource {
                 }
                 if command.name == "/new" { return try await startNewChat() }
                 if command.name == "/reload" { return try await reload(arg, command: id, on: runtime) }
-                let reply = try await gateway.call("slash.exec", ["session_id": runtime.rawValue, "command": line], as: SlashReply.self)
+                let reply = try await gateway.call("slash.exec", ["session_id": runtime.rawValue, "profile": profile, "command": line], as: SlashReply.self)
                 try await reload()
                 try await perform(reply, command: id)
             } catch {
@@ -457,7 +457,7 @@ final class ChatSession: AttachmentSource {
 
     private func reload(_ arg: String, command id: String, on runtime: RuntimeSessionID) async throws {
         let words = arg.lowercased().split(separator: " ")
-        let session = ["session_id": JSONValue.string(runtime.rawValue)]
+        let session = ["session_id": JSONValue.string(runtime.rawValue), "profile": .string(profile)]
         if words.first == "mcp" {
             transcript.finishCommand(id, output: try await reloadMCP(on: runtime))
         } else if words.first == "skills" {
@@ -475,13 +475,13 @@ final class ChatSession: AttachmentSource {
     }
 
     private func reloadMCP(on runtime: RuntimeSessionID) async throws -> String {
-        let reply = try await gateway.call("reload.mcp", ["session_id": JSONValue.string(runtime.rawValue), "confirm": .bool(true)], as: MCPReload.self)
+        let reply = try await gateway.call("reload.mcp", ["session_id": JSONValue.string(runtime.rawValue), "profile": .string(profile), "confirm": .bool(true)], as: MCPReload.self)
         return reply.summary(for: title)
     }
 
     private func perform(_ reply: SlashReply, command id: String) async throws {
         if reply.type == "alias", let target = reply.target, let runtime {
-            let aliased = try await gateway.call("slash.exec", ["session_id": runtime.rawValue, "command": "/\(target)"], as: SlashReply.self)
+            let aliased = try await gateway.call("slash.exec", ["session_id": runtime.rawValue, "profile": profile, "command": "/\(target)"], as: SlashReply.self)
             return try await perform(aliased, command: id)
         }
         let sends = reply.type == "send" || reply.type == "skill"
@@ -513,7 +513,7 @@ final class ChatSession: AttachmentSource {
         showsSeed = true
     }
 
-    private func attach() async {
+    func attach() async {
         attachFailed = false
         do {
             let (stored, snapshot) = try await openBotChat(stored, profile: profile, via: gateway)
@@ -525,7 +525,8 @@ final class ChatSession: AttachmentSource {
         } catch {
             failure = error.localizedDescription
             attachFailed = runtime == nil
-            if runtime == nil { returned += transcript.dropWaiting { $0.pending == .queued && $0.prompt?.attachments.isEmpty != false } }
+            let isOffline = error is URLError || error as? GatewayError == .notConnected || error as? GatewayError == .disconnected || error as? GatewayError == .timedOut
+            if runtime == nil, !isOffline { returned += transcript.dropWaiting { $0.pending == .queued && $0.prompt?.attachments.isEmpty != false } }
         }
     }
 
@@ -533,7 +534,7 @@ final class ChatSession: AttachmentSource {
         guard let runtime, let stored, newEpoch == epoch else { return await attach() }
         do {
             let snapshot = try await gateway.call("session.resume", ResumeParams(sessionID: stored, profile: profile), as: LiveSnapshot.self)
-            let replay = snapshot.sessionID == runtime ? try await gateway.eventsSince(runtime, after: appliedSeq) : nil
+            let replay = snapshot.sessionID == runtime ? try await gateway.eventsSince(runtime, profile: profile, after: appliedSeq) : nil
             guard let replay, !replay.truncated, !replay.events.contains(where: { $0.type == "message.start" }) else { return try await load(snapshot) }
             for event in replay.events { apply(event) }
             if isRunning, snapshot.running != true { return try await load(snapshot) }
@@ -550,7 +551,7 @@ final class ChatSession: AttachmentSource {
         } else {
             [HistoryRow]()
         }
-        let replay = try await gateway.eventsSince(snapshot.sessionID, after: 0)
+        let replay = try await gateway.eventsSince(snapshot.sessionID, profile: profile, after: 0)
         var transcript = try await merge(latest: rows, of: stored)
         transcript.keepCommands(from: self.transcript)
         if snapshot.running == true {
@@ -664,7 +665,7 @@ final class ChatSession: AttachmentSource {
 
     private func ingest(_ event: GatewayEvent) async {
         guard event.type == "message.start", !isRunning, let runtime, let seq = event.seq, seq > appliedSeq else { return apply(event) }
-        let snapshot = try? await gateway.call("session.activate", ActivateParams(sessionID: runtime), as: LiveSnapshot.self)
+        let snapshot = try? await gateway.call("session.activate", ActivateParams(sessionID: runtime, profile: profile), as: LiveSnapshot.self)
         guard !isRunning, runtime == self.runtime, seq > appliedSeq else { return apply(event) }
         appliedSeq = seq
         statusLine = nil
@@ -842,11 +843,12 @@ nonisolated private struct ApprovalRespondReply: Decodable, Sendable {
 
 nonisolated private struct ApprovalRespondParams: Encodable, Sendable {
     let sessionID: RuntimeSessionID
+    let profile: String
     let choice: String
     let requestID: String
 
     private enum CodingKeys: String, CodingKey {
-        case choice
+        case choice, profile
         case sessionID = "session_id"
         case requestID = "request_id"
     }
@@ -870,9 +872,11 @@ nonisolated private struct ClarifyParams: Decodable {
 
 nonisolated private struct ActivateParams: Encodable, Sendable {
     let sessionID: RuntimeSessionID
+    let profile: String
     let omitMessages = true
 
     private enum CodingKeys: String, CodingKey {
+        case profile
         case sessionID = "session_id"
         case omitMessages = "omit_messages"
     }

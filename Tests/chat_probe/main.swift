@@ -2324,7 +2324,7 @@ if phases.contains("open-timing") {
         let start = clock.now
         let (_, snapshot) = try await openBotChat(bot.canonicalSession?.id, profile: bot.name, via: gateway)
         let resumed = clock.now
-        _ = try await gateway.eventsSince(snapshot.sessionID, after: 0)
+        _ = try await gateway.eventsSince(snapshot.sessionID, profile: "crew-test", after: 0)
         let replayed = clock.now
         print("crew-test attach \(attempt): session.resume \(resumed - start), events.since \(replayed - resumed)")
         _ = try? await gateway.call("session.close", ["session_id": snapshot.sessionID.rawValue], as: JSONValue.self)

@@ -2,10 +2,9 @@ import Foundation
 import Network
 import Observation
 
-nonisolated func denyPayment(in sessionID: String, requestID: String) async -> Bool {
+nonisolated func denyPayment(in sessionID: String, of profile: String, requestID: String) async -> Bool {
     guard let (stored, urlSession) = restoredURLSession(), let gateway = await connectedGateway(to: stored.server, with: urlSession) else { return false }
-    let params = ["session_id": sessionID, "choice": "deny", "request_id": requestID]
-    let answered = (try? await gateway.call("approval.respond", params, as: JSONValue.self)) != nil
+    let answered = (try? await gateway.respondToApproval(requestID, with: "deny", in: RuntimeSessionID(rawValue: sessionID), profile: profile)) != nil
     await gateway.disconnect()
     return answered
 }

@@ -88,7 +88,7 @@ nonisolated func openBotChat(_ known: StoredSessionID?, profile: String, via gat
     }
     let snapshot = try await gateway.call("session.create", CreateParams(profile: profile), as: LiveSnapshot.self)
     // session.create writes no row until the first prompt; a reaped runtime then resumes the key as an untitled, visible row.
-    _ = try await gateway.call("session.title", ["session_id": snapshot.sessionID.rawValue, "profile": profile, "title": "Bot Chat"], as: JSONValue.self)
+    _ = try await gateway.mutate("rename", ["title": .string("Bot Chat")], on: snapshot.sessionID, profile: profile, as: JSONValue.self)
     return (nil, snapshot)
 }
 

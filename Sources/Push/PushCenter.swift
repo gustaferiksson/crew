@@ -343,7 +343,7 @@ extension PushCenter: UNUserNotificationCenterDelegate {
         let route = PushRoute(userInfo: response.notification.request.content.userInfo)
         guard response.actionIdentifier == denyPaymentAction else { return open(route) }
         guard let route, route.kind == "payment", let requestID = route.requestID else { return }
-        guard await !denyPayment(in: route.sessionID, requestID: requestID) else { return }
+        guard await !denyPayment(in: route.sessionID, of: route.profile, requestID: requestID) else { return }
         let content = UNMutableNotificationContent()
         content.title = route.profile
         content.body = String(localized: "Couldn't reach Hermes. Open Crew to answer.")

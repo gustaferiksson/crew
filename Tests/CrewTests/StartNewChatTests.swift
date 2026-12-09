@@ -13,12 +13,11 @@ private func recorded<Value: Decodable>(_ name: String, as type: Value.Type, key
 }
 
 @Test func startNewChatUnhidesThenRetitlesThenArchivesTheRuntimeOverTheGateway() throws {
-    let steps = botChatRetirement(of: RuntimeSessionID(rawValue: "a1b2c3"), at: Date(timeIntervalSince1970: 1_793_000_000))
-    #expect(steps.map(\.method) == ["session.set_hidden", "session.title", "session.archive"])
-    #expect(steps.allSatisfy { $0.params["session_id"] == .string("a1b2c3") })
-    #expect(steps[0].params["hidden"] == .bool(false))
-    #expect(steps[2].params["archived"] == .bool(true))
-    guard case .string(let title) = steps[1].params["title"] else { Issue.record("no title"); return }
+    let steps = botChatRetirement(at: Date(timeIntervalSince1970: 1_793_000_000))
+    #expect(steps.map(\.operation) == ["sidebar", "rename", "archive"])
+    #expect(steps[0].payload["hidden"] == .bool(false))
+    #expect(steps[2].payload["archived"] == .bool(true))
+    guard case .string(let title) = steps[1].payload["title"] else { Issue.record("no title"); return }
     #expect(title.hasPrefix("Bot Chat until "))
     #expect(!title.contains("#"))
 }

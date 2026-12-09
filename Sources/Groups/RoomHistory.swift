@@ -69,7 +69,7 @@ func compressRoomHistory(_ history: RoomHistory, of profile: String, via gateway
     let resumeParams: [String: JSONValue] = ["profile": .string(profile), "session_id": .string(history.sessionID), "omit_messages": .bool(true)]
     let resumed = try await gateway.call("session.resume", resumeParams, as: LiveSnapshot.self)
     do {
-        return try await gateway.call("session.compress", ["session_id": resumed.sessionID.rawValue], as: RoomCompressReply.self, timeout: .seconds(660)).outcome
+        return try await gateway.mutate("compress", on: resumed.sessionID, profile: profile, as: RoomCompressReply.self, timeout: .seconds(660)).outcome
     } catch GatewayError.rpc(4009, let message) {
         return .busy(message)
     } catch GatewayError.timedOut {

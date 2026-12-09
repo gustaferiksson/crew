@@ -879,18 +879,6 @@ nonisolated private struct ClarifyParams: Decodable {
     let questions: [Question]
 }
 
-nonisolated struct ActivateParams: Encodable, Sendable {
-    let sessionID: RuntimeSessionID
-    let profile: String
-    let omitMessages = true
-
-    private enum CodingKeys: String, CodingKey {
-        case profile
-        case sessionID = "session_id"
-        case omitMessages = "omit_messages"
-    }
-}
-
 nonisolated private struct PathCompletions: Decodable, Sendable {
     let items: [PathCompletion]
 }

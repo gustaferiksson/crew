@@ -300,6 +300,18 @@ nonisolated struct SessionMutation: Encodable, Sendable {
     }
 }
 
+nonisolated struct ActivateParams: Encodable, Sendable {
+    let sessionID: RuntimeSessionID
+    let profile: String
+    let omitMessages = true
+
+    private enum CodingKeys: String, CodingKey {
+        case profile
+        case sessionID = "session_id"
+        case omitMessages = "omit_messages"
+    }
+}
+
 // Hermes 1.0.0 fences session edits and controls on the revision and execution generation it last reported, so each call reads them first.
 extension Gateway {
     func fences(of session: RuntimeSessionID, profile: String) async throws -> SessionFences {

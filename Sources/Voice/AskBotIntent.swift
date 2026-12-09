@@ -31,7 +31,7 @@ struct AskBotIntent: AppIntent {
         do {
             let known = VoiceBot.cached().first { $0.name == bot.id }?.session.map(StoredSessionID.init(rawValue:))
             let (_, snapshot) = try await openBotChat(known, profile: bot.id, via: gateway)
-            let params = ["session_id": snapshot.sessionID.rawValue, "profile": bot.id, "text": message]
+            let params = ["submission_id": UUID().uuidString.lowercased(), "session_id": snapshot.sessionID.rawValue, "profile": bot.id, "text": message]
             answer = try await BotAnswer.wait(in: snapshot.sessionID, for: gateway.events(), after: { try await gateway.call("prompt.submit", params, as: SubmitStatus.self) }, until: deadline)
         } catch let failure as BotTurnFailure {
             await gateway.disconnect()

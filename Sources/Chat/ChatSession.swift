@@ -233,7 +233,7 @@ final class ChatSession: AttachmentSource {
         transcript.begin(remote: text, displayKind: "hidden", at: .now)
         Task {
             do {
-                _ = try await gateway.call("prompt.submit", ["session_id": runtime.rawValue, "profile": profile, "text": text, "display_kind": "hidden"], as: JSONValue.self)
+                _ = try await gateway.call("prompt.submit", ["submission_id": UUID().uuidString.lowercased(), "session_id": runtime.rawValue, "profile": profile, "text": text, "display_kind": "hidden"], as: JSONValue.self)
             } catch {
                 transcript.apply(.messageComplete(text: "", status: .error, error: error.localizedDescription))
             }

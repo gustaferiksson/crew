@@ -114,7 +114,7 @@ nonisolated func submitPrompt(_ text: String, attachments: [Attachment], in sess
             }
         }
         let message = [references.joined(separator: "\n"), text].filter { !$0.isEmpty }.joined(separator: "\n\n")
-        _ = try await gateway.call("prompt.submit", ["session_id": session.rawValue, "profile": profile, "text": message.isEmpty ? imageOnlyPrompt : message], as: JSONValue.self)
+        _ = try await gateway.call("prompt.submit", ["submission_id": UUID().uuidString.lowercased(), "session_id": session.rawValue, "profile": profile, "text": message.isEmpty ? imageOnlyPrompt : message], as: JSONValue.self)
     } catch {
         for path in staged {
             _ = try? await gateway.call("image.detach", ["session_id": session.rawValue, "profile": profile, "path": path], as: JSONValue.self)

@@ -151,7 +151,7 @@ final class VoiceMessage {
         let sent: Bool
         do {
             let (_, snapshot) = try await openBotChat(bot.session.map(StoredSessionID.init(rawValue:)), profile: bot.name, via: gateway)
-            _ = try await gateway.call("prompt.submit", ["session_id": snapshot.sessionID.rawValue, "profile": bot.name, "text": text], as: JSONValue.self)
+            _ = try await gateway.call("prompt.submit", ["submission_id": UUID().uuidString.lowercased(), "session_id": snapshot.sessionID.rawValue, "profile": bot.name, "text": text], as: JSONValue.self)
             voiceLog.notice("prompt submitted")
             sent = true
         } catch {

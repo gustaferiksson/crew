@@ -51,6 +51,9 @@ struct BotsView: View {
     @State private var showsActiveOnly = [.sidebarActive, .sidebarActiveEmpty].contains(Snapshot.requested)
     @State private var now = Date.now
     @State private var columns = NavigationSplitViewVisibility.all
+    #if os(macOS)
+    @FocusState private var listFocused: Bool
+    #endif
 
     var body: some View {
         let selected = store.bots.first { $0.id == selection }
@@ -219,6 +222,8 @@ struct BotsView: View {
             } else {
                 sidebarList
                     #if os(macOS)
+                    .focused($listFocused)
+                    .defaultFocus($listFocused, true)
                     .safeAreaBar(edge: .top) {
                         if showsFavourites {
                             favourites

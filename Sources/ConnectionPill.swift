@@ -25,6 +25,7 @@ struct ConnectionPill: View {
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
+            .layoutPriority(1)
             Spacer(minLength: 8)
             Button("Retry", action: connection.retry)
                 .buttonStyle(.bordered)

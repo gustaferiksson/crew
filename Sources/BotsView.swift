@@ -218,6 +218,13 @@ struct BotsView: View {
                     .scrollIndicators(.never)
             } else {
                 sidebarList
+                    #if os(macOS)
+                    .safeAreaBar(edge: .top) {
+                        if showsFavourites {
+                            favourites
+                        }
+                    }
+                    #else
                     .contentMargins(.top, showsFavourites ? favouritesHeight : 0, for: .scrollContent)
                     .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.y + $0.contentInsets.top } action: { _, offset in
                         favouritesScrolled = offset
@@ -232,6 +239,7 @@ struct BotsView: View {
                                 .allowsHitTesting(favouritesScrolled < favouritesHeight)
                         }
                     }
+                    #endif
                     .searchable(text: $query, placement: .sidebar, prompt: "Search")
             }
         }

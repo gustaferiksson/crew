@@ -53,13 +53,11 @@ nonisolated struct ResumeParams: Encodable, Sendable {
     let sessionID: StoredSessionID
     let profile: String
     let omitMessages = true
-    let inlineImages = false
 
     private enum CodingKeys: String, CodingKey {
         case profile
         case sessionID = "session_id"
         case omitMessages = "omit_messages"
-        case inlineImages = "inline_images"
     }
 }
 
@@ -90,7 +88,7 @@ nonisolated func openBotChat(_ known: StoredSessionID?, profile: String, via gat
     }
     let snapshot = try await gateway.call("session.create", CreateParams(profile: profile), as: LiveSnapshot.self)
     // session.create writes no row until the first prompt; a reaped runtime then resumes the key as an untitled, visible row.
-    _ = try await gateway.call("session.title", ["session_id": snapshot.sessionID.rawValue, "title": "Bot Chat"], as: JSONValue.self)
+    _ = try await gateway.call("session.title", ["session_id": snapshot.sessionID.rawValue, "profile": profile, "title": "Bot Chat"], as: JSONValue.self)
     return (nil, snapshot)
 }
 
@@ -102,13 +100,13 @@ nonisolated func attachRequest(for attachment: Attachment, in session: RuntimeSe
     return ("file.attach", ["session_id": session.rawValue, "data_url": "data:\(attachment.mimeType);base64,\(data.base64EncodedString())", "name": attachment.name])
 }
 
-nonisolated func submitPrompt(_ text: String, attachments: [Attachment], in session: RuntimeSessionID, via gateway: Gateway) async throws {
+nonisolated func submitPrompt(_ text: String, attachments: [Attachment], in session: RuntimeSessionID, profile: String, via gateway: Gateway) async throws {
     var staged: [String] = []
     do {
         var references: [String] = []
         for attachment in attachments {
             guard let (method, params) = attachRequest(for: attachment, in: session) else { continue }
-            let result = try await gateway.call(method, params, as: AttachResult.self)
+            let result = try await gateway.call(method, params.merging(["profile": profile]) { $1 }, as: AttachResult.self)
             if attachment.kind == .image {
                 staged.append(result.path)
             } else {
@@ -116,10 +114,10 @@ nonisolated func submitPrompt(_ text: String, attachments: [Attachment], in sess
             }
         }
         let message = [references.joined(separator: "\n"), text].filter { !$0.isEmpty }.joined(separator: "\n\n")
-        _ = try await gateway.call("prompt.submit", ["session_id": session.rawValue, "text": message.isEmpty ? imageOnlyPrompt : message], as: JSONValue.self)
+        _ = try await gateway.call("prompt.submit", ["session_id": session.rawValue, "profile": profile, "text": message.isEmpty ? imageOnlyPrompt : message], as: JSONValue.self)
     } catch {
         for path in staged {
-            _ = try? await gateway.call("image.detach", ["session_id": session.rawValue, "path": path], as: JSONValue.self)
+            _ = try? await gateway.call("image.detach", ["session_id": session.rawValue, "profile": profile, "path": path], as: JSONValue.self)
         }
         throw error
     }

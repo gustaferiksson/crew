@@ -68,8 +68,8 @@ actor Gateway {
         try await socket.send(.string(String(decoding: frame, as: UTF8.self)))
     }
 
-    func eventsSince(_ session: RuntimeSessionID, after seq: Int) async throws -> EventReplay {
-        try await call("session.events.since", EventsSinceParams(sessionID: session, lastSeen: seq), as: EventReplay.self)
+    func eventsSince(_ session: RuntimeSessionID, profile: String, after seq: Int) async throws -> EventReplay {
+        try await call("session.events.since", EventsSinceParams(sessionID: session, profile: profile, lastSeen: seq), as: EventReplay.self)
     }
 
     private func run() async {
@@ -252,9 +252,11 @@ nonisolated private struct EventFrame: Decodable {
 
 nonisolated private struct EventsSinceParams: Encodable {
     let sessionID: RuntimeSessionID
+    let profile: String
     let lastSeen: Int
 
     private enum CodingKeys: String, CodingKey {
+        case profile
         case sessionID = "session_id"
         case lastSeen = "last_seen"
     }

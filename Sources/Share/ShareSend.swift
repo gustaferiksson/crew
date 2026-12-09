@@ -17,7 +17,7 @@ nonisolated func share(_ message: String, attachments: [Attachment], to bot: Voi
         guard snapshot.running != true || attachments.isEmpty else {
             throw ShareFailure(errorDescription: String(localized: "\(bot.title) is busy. Try again when it's done."))
         }
-        try await submitPrompt(message, attachments: attachments, in: snapshot.sessionID, via: gateway)
+        try await submitPrompt(message, attachments: attachments, in: snapshot.sessionID, profile: bot.name, via: gateway)
     } catch {
         deadline.cancel()
         await gateway.disconnect()

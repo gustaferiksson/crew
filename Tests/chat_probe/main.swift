@@ -662,7 +662,7 @@ if phases.contains("usage-compact") {
     print("BEFORE", String(describing: chat.context))
     let (_, snapshot) = try await openBotChat(try await crewTest().canonicalSession?.resolvedID, profile: "crew-test", via: gateway)
     let session = ["session_id": snapshot.sessionID.rawValue]
-    _ = try await gateway.call("session.compress", session, as: JSONValue.self, timeout: .seconds(300))
+    _ = try await gateway.mutate("compress", on: snapshot.sessionID, profile: "crew-test", as: JSONValue.self, timeout: .seconds(300))
     for method in ["session.usage", "session.context_breakdown"] {
         let reply = try await gateway.call(method, session, as: JSONValue.self)
         try (pretty.encode(reply) + Data("\n".utf8)).write(to: folder.appending(path: "\(method).after-compact.v0.23.0.json"))
@@ -1302,7 +1302,7 @@ if phases.contains("room-history") {
         guard case .object(let page) = before, case .array(let rows) = page["sessions"] ?? .null, case .object(let row) = rows.first ?? .null, case .string(let id) = row["resolved_id"] ?? row["id"] ?? .null else { throw HermesError.invalidResponse }
         let resumed = try await gateway.call("session.resume", ["profile": .string("crew-test"), "session_id": .string(id), "omit_messages": .bool(true)] as [String: JSONValue], as: JSONValue.self)
         guard case .object(let resumedObject) = resumed, case .string(let runtime) = resumedObject["session_id"] ?? .null else { throw HermesError.invalidResponse }
-        guard case .object(var reply) = try await gateway.call("session.compress", ["session_id": runtime], as: JSONValue.self, timeout: .seconds(660)) else { throw HermesError.invalidResponse }
+        guard case .object(var reply) = try await gateway.mutate("compress", on: RuntimeSessionID(rawValue: runtime), profile: "crew-test", as: JSONValue.self, timeout: .seconds(660)) else { throw HermesError.invalidResponse }
         for key in ["messages", "info", "usage"] { reply[key] = nil }
         try save(.object(reply), "session.compress.json")
         try save(try await list("Group: \(roomID)"), "session.list.after.json")
@@ -1343,7 +1343,7 @@ if phases.contains("slash-raw") {
     if env["COMPRESS"] != nil {
         let started = Date.now
         do {
-            let result = try await gateway.call("session.compress", ["session_id": runtime], as: JSONValue.self, timeout: .seconds(240))
+            let result = try await gateway.mutate("compress", on: RuntimeSessionID(rawValue: runtime), profile: "crew-test", as: JSONValue.self, timeout: .seconds(240))
             guard case .object(var object) = result else { throw HermesError.invalidResponse }
             object["messages"] = nil
             object["info"] = nil

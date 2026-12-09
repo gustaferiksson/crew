@@ -842,9 +842,18 @@ final class BotStore {
     }
 
     private func poll(_ gateway: Gateway) async {
-        guard let list = try? await gateway.call("session.active_list", [String: String](), as: ActiveList.self) else { return }
+        let reads = await withTaskGroup(of: [LiveSession]?.self) { group in
+            for bot in bots {
+                group.addTask { try? await gateway.call("session.active_list", ["profile": bot.name], as: ActiveList.self).sessions }
+            }
+            var answers: [[LiveSession]?] = []
+            for await answer in group { answers.append(answer) }
+            return answers
+        }
+        let lists = reads.compactMap(\.self)
+        guard !reads.isEmpty, lists.count == reads.count else { return }
         let wasBusy = statuses.values.contains { $0 != .unread }
-        apply(live: list.sessions)
+        apply(live: lists.flatMap(\.self))
         await pollSubagents(gateway)
         if wasBusy && !statuses.values.contains(where: { $0 != .unread }) { scheduleReload(gateway) }
     }

@@ -190,7 +190,7 @@ final class ChatSession: AttachmentSource {
         transcript.wait(prompt, as: .steer, id: id)
         Task {
             do {
-                _ = try await gateway.call("session.steer", ["session_id": runtime.rawValue, "profile": profile, "text": prompt.text], as: JSONValue.self)
+                try await gateway.control("session.steer", on: runtime, profile: profile, ["text": .string(prompt.text)])
             } catch {
                 returned += transcript.dropWaiting { $0.id == id }
                 failure = error.localizedDescription
@@ -245,7 +245,7 @@ final class ChatSession: AttachmentSource {
         returned += transcript.dropWaiting { $0.pending != .taken }
         Task {
             do {
-                _ = try await gateway.call("session.interrupt", ["session_id": runtime.rawValue, "profile": profile], as: JSONValue.self)
+                try await gateway.control("session.interrupt", on: runtime, profile: profile)
             } catch {
                 failure = error.localizedDescription
             }
@@ -261,7 +261,7 @@ final class ChatSession: AttachmentSource {
 
     func compact() async throws -> String? {
         guard let runtime, let stored, !isRunning else { return nil }
-        let reply = try await gateway.call("session.compress", ["session_id": runtime.rawValue, "profile": profile], as: CompressReply.self, timeout: .seconds(300))
+        let reply = try await gateway.mutate("compress", on: runtime, profile: profile, as: CompressReply.self, timeout: .seconds(300))
         let shown = transcript
         pagedSession = nil
         var reloaded = try await merge(latest: try await history(of: stored, profile: profile, on: gateway.server, with: urlSession, limit: BotStore.pageRows), of: stored)
@@ -275,8 +275,8 @@ final class ChatSession: AttachmentSource {
     func startNewChat() async throws {
         guard let runtime, stored != nil, !isRunning else { return }
         Speaker.shared.stop()
-        for (method, params) in botChatRetirement(of: runtime) {
-            _ = try await gateway.call(method, params.merging(["profile": .string(profile)]) { $1 }, as: JSONValue.self)
+        for (operation, payload) in botChatRetirement() {
+            _ = try await gateway.mutate(operation, payload, on: runtime, profile: profile, as: JSONValue.self)
         }
         stored = nil
         self.runtime = nil
@@ -314,8 +314,8 @@ final class ChatSession: AttachmentSource {
         payments[id]?.failure = nil
         Task {
             do {
-                let reply = try await gateway.call("approval.respond", ApprovalRespondParams(sessionID: runtime, profile: profile, choice: choice.rawValue, requestID: requestID), as: ApprovalRespondReply.self)
-                if choice == .once, reply.resolved == 0 {
+                let reply = try await gateway.respondToApproval(requestID, with: choice.rawValue, in: runtime, profile: profile)
+                if choice == .once, reply.status == "already_resolved" {
                     let details = try? await paymentsCall("payments/requests/\(requestID)", on: gateway.server, with: urlSession, as: PaymentDetails.self)
                     if details?.state != .approved { payments[id]?.isApproved = false }
                 }
@@ -837,20 +837,29 @@ extension ApprovalRequest {
     }
 }
 
-nonisolated private struct ApprovalRespondReply: Decodable, Sendable {
-    let resolved: Int?
+nonisolated struct ApprovalRespondReply: Decodable, Sendable {
+    let status: String
 }
 
 nonisolated private struct ApprovalRespondParams: Encodable, Sendable {
     let sessionID: RuntimeSessionID
     let profile: String
     let choice: String
-    let requestID: String
+    let promptID: String
+    let executionGeneration: Int
 
     private enum CodingKeys: String, CodingKey {
         case choice, profile
         case sessionID = "session_id"
-        case requestID = "request_id"
+        case promptID = "prompt_id"
+        case executionGeneration = "execution_generation"
+    }
+}
+
+extension Gateway {
+    func respondToApproval(_ requestID: String, with choice: String, in session: RuntimeSessionID, profile: String) async throws -> ApprovalRespondReply {
+        let fences = try await fences(of: session, profile: profile)
+        return try await call("approval.respond", ApprovalRespondParams(sessionID: session, profile: profile, choice: choice, promptID: requestID, executionGeneration: fences.executionGeneration), as: ApprovalRespondReply.self)
     }
 }
 
@@ -870,18 +879,6 @@ nonisolated private struct ClarifyParams: Decodable {
     let questions: [Question]
 }
 
-nonisolated private struct ActivateParams: Encodable, Sendable {
-    let sessionID: RuntimeSessionID
-    let profile: String
-    let omitMessages = true
-
-    private enum CodingKeys: String, CodingKey {
-        case profile
-        case sessionID = "session_id"
-        case omitMessages = "omit_messages"
-    }
-}
-
 nonisolated private struct PathCompletions: Decodable, Sendable {
     let items: [PathCompletion]
 }
@@ -894,14 +891,13 @@ nonisolated func history(of stored: StoredSessionID, profile: String, on server:
     try await fetch(historyRequest(of: stored, profile: profile, on: server, limit: limit, offset: offset), with: urlSession, as: HistoryPage.self).messages
 }
 
-nonisolated func botChatRetirement(of runtime: RuntimeSessionID, at date: Date = .now) -> [(method: String, params: [String: JSONValue])] {
-    let session = JSONValue.string(runtime.rawValue)
+nonisolated func botChatRetirement(at date: Date = .now) -> [(operation: String, payload: [String: JSONValue])] {
     // Hermes refuses to retitle a hidden "Bot Chat", delivers to that exact title even when archived, and falls back to "Bot Chat #N" rows.
     let title = String(localized: "Bot Chat until \(date.formatted(date: .abbreviated, time: .omitted))")
     return [
-        ("session.set_hidden", ["session_id": session, "hidden": .bool(false)]),
-        ("session.title", ["session_id": session, "title": .string(title)]),
-        ("session.archive", ["session_id": session, "archived": .bool(true)]),
+        ("sidebar", ["hidden": .bool(false)]),
+        ("rename", ["title": .string(title)]),
+        ("archive", ["archived": .bool(true)]),
     ]
 }
 

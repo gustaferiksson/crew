@@ -261,3 +261,71 @@ nonisolated private struct EventsSinceParams: Encodable {
         case lastSeen = "last_seen"
     }
 }
+
+nonisolated struct SessionFences: Decodable, Sendable {
+    let revision: Int
+    let executionGeneration: Int
+
+    private enum CodingKeys: String, CodingKey {
+        case revision
+        case executionGeneration = "execution_generation"
+    }
+}
+
+nonisolated struct SessionMutation: Encodable, Sendable {
+    let sessionID: RuntimeSessionID
+    let profile: String
+    let fences: SessionFences
+    let operation: String
+    let payload: [String: JSONValue]
+    let requestID = UUID().uuidString.lowercased()
+
+    private enum CodingKeys: String, CodingKey {
+        case profile, operation, payload
+        case sessionID = "session_id"
+        case requestID = "request_id"
+        case expectedRevision = "expected_revision"
+        case expectedGeneration = "expected_generation"
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(sessionID, forKey: .sessionID)
+        try container.encode(profile, forKey: .profile)
+        try container.encode(requestID, forKey: .requestID)
+        try container.encode(fences.revision, forKey: .expectedRevision)
+        try container.encode(fences.executionGeneration, forKey: .expectedGeneration)
+        try container.encode(operation, forKey: .operation)
+        try container.encode(payload, forKey: .payload)
+    }
+}
+
+nonisolated struct ActivateParams: Encodable, Sendable {
+    let sessionID: RuntimeSessionID
+    let profile: String
+    let omitMessages = true
+
+    private enum CodingKeys: String, CodingKey {
+        case profile
+        case sessionID = "session_id"
+        case omitMessages = "omit_messages"
+    }
+}
+
+// Hermes 1.0.0 fences session edits and controls on the revision and execution generation it last reported, so each call reads them first.
+extension Gateway {
+    func fences(of session: RuntimeSessionID, profile: String) async throws -> SessionFences {
+        try await call("session.activate", ActivateParams(sessionID: session, profile: profile), as: SessionFences.self)
+    }
+
+    func control(_ method: String, on session: RuntimeSessionID, profile: String, _ extra: [String: JSONValue] = [:]) async throws {
+        let fences = try await fences(of: session, profile: profile)
+        let params = extra.merging(["session_id": .string(session.rawValue), "profile": .string(profile), "execution_generation": .number(Double(fences.executionGeneration))]) { $1 }
+        _ = try await call(method, params, as: JSONValue.self)
+    }
+
+    func mutate<Result: Decodable & Sendable>(_ operation: String, _ payload: [String: JSONValue] = [:], on session: RuntimeSessionID, profile: String, as type: Result.Type, timeout: Duration = .seconds(30)) async throws -> Result {
+        let mutation = SessionMutation(sessionID: session, profile: profile, fences: try await fences(of: session, profile: profile), operation: operation, payload: payload)
+        return try await call("session.mutate", mutation, as: Result.self, timeout: timeout)
+    }
+}

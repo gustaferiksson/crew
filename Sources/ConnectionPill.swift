@@ -31,6 +31,7 @@ struct ConnectionPill: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .disabled(connection.state != .unreachable)
+                .fixedSize()
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)

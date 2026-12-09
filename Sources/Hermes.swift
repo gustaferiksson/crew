@@ -4,7 +4,7 @@ nonisolated struct ServerStatus: Decodable, Sendable {
     let version: String
     let authRequired: Bool
     let authProviders: [String]
-    let installId: String
+    let installId: String?
 }
 
 nonisolated struct AuthUser: Decodable, Sendable {

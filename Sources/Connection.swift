@@ -82,7 +82,7 @@ final class Connection {
         signInError = nil
         do {
             let server = try serverURL(from: input)
-            let status = try await probe(server, with: urlSession)
+            _ = try await probe(server, with: urlSession)
             cookieJar.removeCookies(since: .distantPast)
             let login = hermesRequest("auth/password-login", on: server, json: ["provider": "basic", "username": username, "password": password])
             do {
@@ -92,10 +92,12 @@ final class Connection {
             }
             let user: AuthUser = try await fetch(hermesRequest("api/auth/me", on: server), with: urlSession)
             guard user.provider == "basic" else { throw HermesError.unsupported("This server signed you in with \(user.provider), which Crew doesn't support yet.") }
+            let identity: ServerStatus = try await fetch(hermesRequest("api/status", on: server), with: urlSession)
+            guard let installID = identity.installId else { throw HermesError.invalidResponse }
             let cookies = (cookieJar.cookies ?? []).map {
                 StoredCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path, expires: $0.expiresDate, isSecure: $0.isSecure)
             }
-            let session = StoredSession(server: server, installID: status.installId, cookies: cookies)
+            let session = StoredSession(server: server, installID: installID, cookies: cookies)
             try saveKeychain(JSONEncoder().encode(session), account: "session")
             self.session = session
             state = .connecting
@@ -151,9 +153,9 @@ final class Connection {
 
     private func mintTicket() async throws -> String {
         guard let session else { throw HermesError.unauthorized }
-        let status = try await probe(session.server, with: urlSession)
-        guard status.installId == session.installID else { throw HermesError.identityChanged }
         let ticket: WebSocketTicket = try await fetch(hermesRequest("api/auth/ws-ticket", on: session.server, json: [:]), with: urlSession)
+        let status: ServerStatus = try await fetch(hermesRequest("api/status", on: session.server), with: urlSession)
+        guard status.installId == session.installID else { throw HermesError.identityChanged }
         let cookies = (cookieJar.cookies ?? []).map {
             StoredCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path, expires: $0.expiresDate, isSecure: $0.isSecure)
         }

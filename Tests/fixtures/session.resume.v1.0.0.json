@@ -1,0 +1,35 @@
+{
+  "authority_epoch": 43,
+  "execution_generation": 10,
+  "last_sequence": 0,
+  "message_count": 30,
+  "messages": [],
+  "messages_omitted": true,
+  "open_requests": [],
+  "pending": [],
+  "pending_connection": null,
+  "prompts": [],
+  "queue_held": false,
+  "replay_epoch": "epoch-1",
+  "revision": 11,
+  "running": false,
+  "session_id": "local-ad7597d0",
+  "stored_session_id": "local-ad7597d0",
+  "subscription_id": "sub-1",
+  "todo_state": null,
+  "info": {
+    "desktop_protocol": "hermes-gateway-v1",
+    "usage": {
+      "cache_hit_pct": 59,
+      "cache_warm_until": 1796829892.034,
+      "calls": 14,
+      "completion": 269,
+      "input": 61923,
+      "model": "gpt-6.2-sol",
+      "output": 269,
+      "prompt": 150499,
+      "reasoning": 22,
+      "total": 62192
+    }
+  }
+}

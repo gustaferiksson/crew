@@ -1,6 +1,8 @@
 import Foundation
 import Testing
 
+private let resumeFixture = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "fixtures/session.resume.v1.0.0.json")
+
 @Test func sessionMutationCarriesTheFencesTheServerReported() throws {
     let mutation = SessionMutation(sessionID: RuntimeSessionID(rawValue: "a1b2c3"), profile: "crew-test", fences: SessionFences(revision: 4, executionGeneration: 9), operation: "rename", payload: ["title": .string("Bot Chat")])
     let sent = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(mutation)) as? [String: Any])
@@ -19,4 +21,25 @@ import Testing
 
     #expect(fences.revision == 7)
     #expect(fences.executionGeneration == 9)
+}
+
+@Test func hermes1ResumeAnswerCarriesTheFencesAndDecodesAsASnapshot() throws {
+    let answer = try Data(contentsOf: resumeFixture)
+    let fences = try JSONDecoder().decode(SessionFences.self, from: answer)
+    let snapshot = try JSONDecoder().decode(LiveSnapshot.self, from: answer)
+
+    #expect(fences.revision == 11)
+    #expect(fences.executionGeneration == 10)
+    #expect(snapshot.sessionID.rawValue == "local-ad7597d0")
+    #expect(snapshot.running == false)
+    #expect(snapshot.turnStartedAt == nil)
+    #expect(snapshot.inflight == nil)
+}
+
+@Test func reattachAsksForMetadataOnly() throws {
+    let sent = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(ReattachParams(sessionID: RuntimeSessionID(rawValue: "a1b2c3"), profile: "crew-test"))) as? [String: Any])
+
+    #expect(sent["session_id"] as? String == "a1b2c3")
+    #expect(sent["profile"] as? String == "crew-test")
+    #expect(sent["omit_messages"] as? Bool == true)
 }

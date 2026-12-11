@@ -665,7 +665,7 @@ final class ChatSession: AttachmentSource {
 
     private func ingest(_ event: GatewayEvent) async {
         guard event.type == "message.start", !isRunning, let runtime, let seq = event.seq, seq > appliedSeq else { return apply(event) }
-        let snapshot = try? await gateway.call("session.activate", ActivateParams(sessionID: runtime, profile: profile), as: LiveSnapshot.self)
+        let snapshot = try? await gateway.call("session.resume", ReattachParams(sessionID: runtime, profile: profile), as: LiveSnapshot.self)
         guard !isRunning, runtime == self.runtime, seq > appliedSeq else { return apply(event) }
         appliedSeq = seq
         statusLine = nil

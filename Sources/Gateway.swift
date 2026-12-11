@@ -300,7 +300,7 @@ nonisolated struct SessionMutation: Encodable, Sendable {
     }
 }
 
-nonisolated struct ActivateParams: Encodable, Sendable {
+nonisolated struct ReattachParams: Encodable, Sendable {
     let sessionID: RuntimeSessionID
     let profile: String
     let omitMessages = true
@@ -315,7 +315,7 @@ nonisolated struct ActivateParams: Encodable, Sendable {
 // Hermes 1.0.0 fences session edits and controls on the revision and execution generation it last reported, so each call reads them first.
 extension Gateway {
     func fences(of session: RuntimeSessionID, profile: String) async throws -> SessionFences {
-        try await call("session.activate", ActivateParams(sessionID: session, profile: profile), as: SessionFences.self)
+        try await call("session.resume", ReattachParams(sessionID: session, profile: profile), as: SessionFences.self)
     }
 
     func control(_ method: String, on session: RuntimeSessionID, profile: String, _ extra: [String: JSONValue] = [:]) async throws {

@@ -66,7 +66,7 @@ Header logo and name; Details: status (Connected, Needs Sign-In with `status_rea
 ## Custom Connection, the old gallery and extras
 
 - Custom Connection and every existing config-server flow (#184, #324, #326, #205) stay unchanged on `/api/mcp`.
-- The dead catalog path goes: `GET /api/mcp/catalog`, `POST /api/mcp/catalog/install`, the catalog request code in `MCP.swift`, the catalog-sized `connectionLooks` overlay (it shrinks to the three extras' looks, so GitHub, Granola and Zapier keep their names and symbols) and the `catalog.v0.23.1.json` fixture's test. Rows of existing config servers named like the dropped overlay keys show their configured name with a monogram, per PLAN.md's "shows exactly as configured" rule; nothing in a bot's config changes.
+- The dead catalog path goes: `GET /api/mcp/catalog`, `POST /api/mcp/catalog/install`, the catalog request code in `MCP.swift`, the catalog gallery sheet and fetch (the `connectionLooks` overlay stays, to name and draw servers a bot already has and the three extras) and the `catalog.v0.23.1.json` fixture's test. Existing config servers keep their overlay names and tiles; nothing in a bot's config changes.
 - The overlay's three extras that the hosted catalog doesn't have (GitHub token, Zapier, Granola) stay as **Other Ways to Connect** rows under Custom Connection, with their existing detail pages and writes. Their SF Symbol tiles stay (no logos). Everything else the extras covered (Slack, Linear, Jira, Asana, Box...) now comes hosted.
 - A user who already added Linear through the old gallery sees it twice (config server and hosted app). Not merged; a one-line footer on the hosted page says "A Linear connection you added by hand stays separate."
 

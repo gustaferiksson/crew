@@ -213,7 +213,7 @@ struct ConnectionIcon: View {
     let name: String
 
     private static let colors: [Color] = [.blue, .indigo, .purple, .pink, .orange, .teal, .green, .cyan]
-    private static let tints: [ConnectionCategory: Color] = [.productivity: .blue, .developer: .indigo]
+    private static let tints: [ConnectionCategory: Color] = [.productivity: .blue, .developer: .indigo, .data: .teal, .business: .green, .design: .pink, .reference: .orange, .travel: .cyan]
 
     var body: some View {
         let look = connectionLooks[name]

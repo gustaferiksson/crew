@@ -62,10 +62,6 @@ nonisolated private final class MCPServerStub: URLProtocol {
     #expect(servers.map(\.auth) == [nil, nil, "oauth"])
     #expect(servers.map(\.enabled) == [true, false, true])
     #expect(try decoded("test-ok", as: MCPTestResult.self).tools.count == 3)
-    let catalog = try decoded("catalog", as: MCPCatalog.self).entries
-    #expect(catalog.map(\.name) == ["asana", "deepwiki", "linear"])
-    #expect(catalog.first?.requiredEnv.map(\.isSecret) == [false, true])
-    #expect(catalog.map(\.authType) == ["oauth", "none", "oauth"])
     let flow = try decoded("auth", as: MCPOAuthFlow.self)
     #expect(flow.status == "authorization_required")
     #expect(flow.authorizationUrl?.contains("redirect_uri=https%3A%2F%2Fhermes.gustaf.dev%2Fapi%2Fmcp%2Foauth%2Fcallback%2Flinear") == true)
@@ -111,7 +107,7 @@ nonisolated private final class MCPServerStub: URLProtocol {
     #expect(polled.tokenEstimate(for: unfiltered) == nil)
 }
 
-@Test(arguments: [("servers", "GET", false), ("servers/linear/enabled", "PUT", true), ("servers/linear", "DELETE", false), ("catalog/install", "POST", true)])
+@Test(arguments: [("servers", "GET", false), ("servers/linear/enabled", "PUT", true), ("servers/linear", "DELETE", false)])
 func everyRequestIsScopedToTheBot(path: String, method: String, hasBody: Bool) throws {
     let server = try #require(URL(string: "https://hermes.invalid"))
     let request = mcpRequest(path, profile: "crew-test", method: method, body: hasBody ? ["name": .string("linear")] : nil, on: server)

@@ -1,0 +1,605 @@
+{
+  "available" : true,
+  "connectors" : [
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "gmail",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "googlecalendar",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "notion",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "slack",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "supabase",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "googledrive",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "googledocs",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "linear",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "airtable",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "jira",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "googletasks",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "asana",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "peopledatalabs",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "shopify",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "discordbot",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "calendly",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "apollo",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "semrush",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "confluence",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "sendgrid",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "box",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "ashby",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "adobe_marketing_agent_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "ahrefs_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "amplitude_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "better_stack_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "canva_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "cashfree_payments_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "circleback_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "clickhouse_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "clickup_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "cloudflare_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "coinbase_agents_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "coinbase_wallet_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "customerio_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "datadog_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "googleslides",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "granola_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "greptile_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "higgsfield_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "intercom_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "memelord_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "metabase",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "mintlify_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "neon_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "pandadoc_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "plaid_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "plain",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "posthog_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "pylon_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "railway",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "ramp_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "resend_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "sentry_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "statsig_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "stripe_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "todoist_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "turso",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "vercel_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    },
+    {
+      "connected" : false,
+      "connection_status" : null,
+      "connector" : "wispr_flow_mcp",
+      "enabled" : true,
+      "gateway_disabled_tools" : [
+
+      ],
+      "status_reason" : null
+    }
+  ]
+}

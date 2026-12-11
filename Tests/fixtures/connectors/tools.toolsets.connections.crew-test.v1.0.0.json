@@ -1,0 +1,13 @@
+{
+  "available" : false,
+  "configured" : true,
+  "description" : "remote connector tools and account authorization",
+  "enabled" : false,
+  "label" : "Connections",
+  "name" : "connections",
+  "platform" : "cli",
+  "platform_label" : "CLI",
+  "tools" : [
+    "manage_connections"
+  ]
+}

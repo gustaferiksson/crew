@@ -1,5 +1,7 @@
 # Connection gallery: names, symbols and categories for Hermes' catalog (#346)
 
+Superseded by `docs/flows/hosted-connections.md` on Hermes 1.0.0: `GET /api/mcp/catalog` answers no entries and the install route answers 410, so the catalog gallery sheet and its fetch are gone. The overlay below stays only to name and draw the servers a bot already has, plus the GitHub, Granola and Zapier extras.
+
 Add Connection lists Hermes' own catalog (`GET /api/mcp/catalog`, 66 remote servers on 0.23.1, 56 OAuth and 10 without sign-in, recorded in `Tests/fixtures/mcp/catalog.v0.23.1.json`) as bare config names with monogram tiles. This turns it into a gallery: a small overlay bundled in Crew, keyed by the catalog `name`, gives each entry a display name, a category and an SF Symbol; the sheet groups by category and searches. Three vendors Hermes doesn't list join from the same overlay: GitHub (personal access token) and Zapier and Granola (OAuth with dynamic client registration). Vendors that need a pre-registered OAuth client (HubSpot, Box, Slack, Asana v2, GitHub OAuth) wait for #325. The official MCP Registry is not used: 38k remote entries with no auth metadata or quality signal.
 
 ## Settled constraints

@@ -91,24 +91,7 @@ nonisolated let connectionLooks: [String: ConnectionLook] = [
 ]
 
 nonisolated let connectionExtras = [
-    MCPCatalogEntry(name: "github", description: "Repositories, issues, and pull requests on GitHub.", transport: "http", authType: "header", requiredEnv: [], command: nil, args: [], url: "https://api.githubcopilot.com/mcp/", postInstall: "", installed: false),
-    MCPCatalogEntry(name: "granola", description: "Meeting notes and transcripts from Granola.", transport: "http", authType: "oauth", requiredEnv: [], command: nil, args: [], url: "https://mcp.granola.ai/mcp", postInstall: "", installed: false),
-    MCPCatalogEntry(name: "zapier", description: "Actions in thousands of apps through your Zapier account.", transport: "http", authType: "oauth", requiredEnv: [], command: nil, args: [], url: "https://mcp.zapier.com/api/v1/connect", postInstall: "", installed: false),
+    MCPCatalogEntry(name: "github", description: "Repositories, issues, and pull requests on GitHub.", authType: "header", url: "https://api.githubcopilot.com/mcp/"),
+    MCPCatalogEntry(name: "granola", description: "Meeting notes and transcripts from Granola.", authType: "oauth", url: "https://mcp.granola.ai/mcp"),
+    MCPCatalogEntry(name: "zapier", description: "Actions in thousands of apps through your Zapier account.", authType: "oauth", url: "https://mcp.zapier.com/api/v1/connect"),
 ]
-
-nonisolated func gallerySections(catalog: [MCPCatalogEntry], servers: [MCPServer], query: String) -> [(category: ConnectionCategory, entries: [MCPCatalogEntry])] {
-    let extras = connectionExtras.filter { extra in !catalog.contains { $0.name == extra.name } }.map { extra in
-        var extra = extra
-        extra.installed = servers.contains { $0.name == extra.name }
-        return extra
-    }
-    let title = { (entry: MCPCatalogEntry) in connectionLooks[entry.name]?.title ?? entry.name }
-    let matches = (catalog + extras).filter { entry in
-        query.isEmpty || [title(entry), entry.name, entry.description, (connectionLooks[entry.name]?.category ?? .other).rawValue].contains { $0.localizedStandardContains(query) }
-    }
-    let grouped = Dictionary(grouping: matches) { connectionLooks[$0.name]?.category ?? .other }
-
-    return ConnectionCategory.allCases.compactMap { category in
-        grouped[category].map { (category, $0.sorted { title($0).localizedStandardCompare(title($1)) == .orderedAscending }) }
-    }
-}

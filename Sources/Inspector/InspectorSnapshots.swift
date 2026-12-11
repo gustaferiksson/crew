@@ -86,6 +86,29 @@ struct InspectorFixtureScreen: View {
     @State private var vault = InspectorFixtureScreen.vault(for: Snapshot.requested)
     @State private var connections = InspectorFixtureScreen.connections
 
+    static let hosted: HostedStore = {
+        let app = { (slug: String, name: String, description: String, category: String) in
+            HostedApp(slug: slug, name: name, description: description, category: category, logoURL: URL(string: "https://logos.composio.dev/api/\(slug)"))
+        }
+        let row = { (slug: String, status: String?) in
+            HostedRow(connector: slug, connected: status == "active", connectionStatus: status, statusReason: status == "expired" ? "The sign-in expired." : nil)
+        }
+        return HostedStore(
+            fixture: [
+                app("gmail", "Gmail", "Read, search and send email", "Communication"),
+                app("googlecalendar", "Google Calendar", "Read and manage events", "Work management"),
+                app("notion", "Notion", "Read and edit pages and databases", "Files and docs"),
+                app("slack", "Slack", "Read and post messages in channels", "Communication"),
+                app("linear", "Linear", "Read and manage issues and projects", "Work management"),
+                app("airtable", "Airtable", "Read and edit bases, tables, and records", "Files and docs"),
+                app("amplitude_mcp", "Amplitude", "Use Amplitude through Hermes", "Developer"),
+                app("shopify", "Shopify", "Read orders, products and customers", "Commerce"),
+            ],
+            rows: [row("gmail", nil), row("googlecalendar", "expired"), row("notion", "active"), row("slack", nil), row("linear", nil), row("airtable", nil), row("amplitude_mcp", nil), row("shopify", nil)],
+            attempts: ["googlecalendar": .waiting]
+        )
+    }()
+
     private static var connections: BotConnections {
         let server = { (name: String, url: String, auth: String?, enabled: Bool) in
             MCPServer(name: name, transport: "http", url: url, command: nil, args: [], auth: auth, enabled: enabled, source: "config", plugin: nil)
@@ -97,9 +120,6 @@ struct InspectorFixtureScreen: View {
         ]
         let fileTools = ["read", "write", "edit", "move", "copy", "delete", "list", "search", "stat", "watch", "zip", "unzip"].flatMap { verb in
             [MCPTool(name: "\(verb)_file", description: "\(verb.capitalized) one file in the shared folder.", schemaChars: 240), MCPTool(name: "\(verb)_folder", description: "\(verb.capitalized) a folder and everything in it, following the folder's sharing rules.", schemaChars: 310)]
-        }
-        let entry = { (name: String, description: String, auth: String, installed: Bool) in
-            MCPCatalogEntry(name: name, description: description, transport: "http", authType: auth, requiredEnv: [], command: nil, args: [], url: "https://mcp.\(name).com/mcp", postInstall: "", installed: installed)
         }
         var deepwiki = server("deepwiki", "https://mcp.deepwiki.com/mcp", nil, true)
         deepwiki.tools = .object(["exclude": .array([.string("read_wiki_s*")])])
@@ -119,18 +139,7 @@ struct InspectorFixtureScreen: View {
                 "linear": MCPTestResult(ok: false, error: "MCP OAuth for 'linear': no cached tokens found.", tools: []),
                 "research-archive-with-a-very-long-server-name": MCPTestResult(ok: false, error: "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed: self-signed certificate (_ssl.c:1082)", tools: []),
             ],
-            signingIn: ["notion": "flow"],
-            catalog: [
-                entry("acme-notes", "Notes and tasks from the Acme workspace.", "oauth", false),
-                entry("airtable", "Bases, tables, and records from your Airtable workspace.", "oauth", false),
-                entry("context7", "Up-to-date, version-specific library docs and code examples.", "none", false),
-                entry("deepwiki", "Ask questions about any public GitHub repo (Devin's DeepWiki).", "none", true),
-                entry("hugging_face", "Models, datasets, Spaces, and papers from the Hugging Face Hub.", "oauth", false),
-                entry("linear", "Find, create, and update Linear issues, projects, and comments.", "oauth", true),
-                entry("microsoft-learn", "Official Microsoft, Azure, and .NET docs and code samples.", "none", false),
-                entry("notion", "Pages and databases from your Notion workspace.", "oauth", true),
-                entry("sentry", "Issues, stack traces, and error context from Sentry.", "oauth", false),
-            ]
+            signingIn: ["notion": "flow"]
         )
     }
 
@@ -172,7 +181,7 @@ struct InspectorFixtureScreen: View {
 
     @ViewBuilder
     private var inspector: some View {
-        if [.inspectorConnections, .addConnection, .customConnection, .githubConnection].contains(snapshot) {
+        if [.inspectorConnections, .addConnection, .addConnectionApp, .customConnection, .githubConnection].contains(snapshot) {
             Form { ConnectionsSection(bot: ada, store: connections, isAdding: .constant(false), opened: .constant(nil)) }
                 .formStyle(.grouped)
         } else if snapshot == .inspectorVoice {
@@ -234,7 +243,15 @@ private struct ConnectionsFixtureSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .sheet(isPresented: .constant(snapshot == .addConnection)) {
-                AddConnectionSheet(bot: ada, store: store)
+                AddConnectionSheet(bot: ada, store: store, hosted: InspectorFixtureScreen.hosted)
+            }
+            .sheet(isPresented: .constant(snapshot == .addConnectionApp)) {
+                NavigationStack {
+                    HostedAppPage(app: InspectorFixtureScreen.hosted.apps[1], bot: ada, store: InspectorFixtureScreen.hosted) {}
+                }
+                #if os(macOS)
+                .frame(width: 420, height: 560)
+                #endif
             }
             .sheet(isPresented: .constant(snapshot == .githubConnection)) {
                 NavigationStack {

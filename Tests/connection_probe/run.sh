@@ -1,4 +1,5 @@
 #!/bin/zsh
+# With `connectors`: reads connectors.catalog, list, accounts, policy.get and tools (one slug) on crew-test and records scrubbed Tests/fixtures/connectors/*.v1.0.0.json; writes nothing on the server.
 # With `gallery`: adds the gallery's GitHub (fake token), Zapier and Granola entries to a throwaway crew-test-gallery bot, checks the stored config holds only a key reference and that sign-in returns an authorization URL, then deletes the bot.
 # With `toollist`: adds deepwiki to crew-test and checks platform_toolsets.cli follows add, disable, enable and remove, records Tests/fixtures/mcp/config-toollist.v0.23.6.json and restores the original list.
 # With `addto`: adds deepwiki, a dummy API Key server and linear to crew-test, then to two throwaway crew-test-add-* bots (one with its own dummy key), records Tests/fixtures/mcp/config-raw-target.v0.23.1.json and deletes everything.

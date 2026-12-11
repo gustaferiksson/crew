@@ -74,6 +74,136 @@ func keyIsSet() async throws -> Bool {
     try await keyRow()?["is_set"] == .bool(true)
 }
 
+if CommandLine.arguments.contains("connectors") {
+    let directory = URL(fileURLWithPath: #filePath).appending(path: "../../fixtures/connectors").standardized
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let scrubbedKeys: Set<String> = ["connection_id", "label", "alias", "email", "account_id", "user_id", "member_id", "org_id", "revision", "etag"]
+
+    func scrub(_ value: JSONValue, key: String = "") -> JSONValue {
+        switch value {
+        case .string where scrubbedKeys.contains(key):
+            return .string("<\(key)>")
+        case .string(let text) where text.contains("@"):
+            return .string("<email>")
+        case .object(let members):
+            return .object(members.reduce(into: [:]) { $0[$1.key] = scrub($1.value, key: $1.key) })
+        case .array(let items):
+            return .array(items.map { scrub($0, key: key) })
+        default:
+            return value
+        }
+    }
+
+    func record(_ method: String, _ params: [String: JSONValue]) async -> JSONValue {
+        let name = "\(method).v1.0.0.json"
+        var withProfile = params
+        withProfile["profile"] = .string(profile)
+        let outcome: JSONValue
+        do {
+            outcome = try await gateway.call(method, withProfile, as: JSONValue.self)
+        } catch {
+            outcome = .object(["error": .string("\(error)")])
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try? encoder.encode(scrub(outcome)).write(to: directory.appending(path: name))
+        print("\(method) -> \(name)")
+        return outcome
+    }
+
+    let catalog = await record("connectors.catalog", [:])
+    _ = await record("connectors.list", ["owner": .object(["type": .string("account")])])
+    _ = await record("connectors.accounts", [:])
+    _ = await record("connectors.policy.get", [:])
+    if case .object(let result) = catalog, case .array(let rows) = result["connectors"] ?? .null,
+       case .object(let first) = rows.first ?? .null, case .string(let slug) = first["slug"] ?? .null {
+        _ = await record("connectors.tools", ["slug": .string(slug), "refresh": .bool(false)])
+    }
+    if case .object(let roster) = try await gateway.call("profiles.list", [String: JSONValue](), as: JSONValue.self), case .array(let profiles) = roster["profiles"] ?? .null {
+        let names = profiles.compactMap { row -> String? in
+            guard case .object(let fields) = row, case .string(let name) = fields["name"] ?? .null else { return nil }
+            return name
+        }
+        var revisions: [String: JSONValue] = [:]
+        for name in names {
+            guard case .object(let policy) = try await gateway.call("connectors.policy.get", ["profile": JSONValue.string(name)], as: JSONValue.self),
+                  case .object(let effective) = policy["effective"] ?? .null else { continue }
+            revisions[name] = effective["revision"]
+        }
+        print("policy revisions: \(Set(revisions.values).count) distinct over \(revisions.count) of \(names.count) profiles")
+    }
+    await gateway.disconnect()
+    exit(0)
+}
+
+if CommandLine.arguments.contains("hosted-gate") {
+    let directory = URL(fileURLWithPath: #filePath).appending(path: "../../fixtures/connectors").standardized
+    let target = "crew-test-hosted"
+
+    func save(_ value: JSONValue, as name: String) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(value).write(to: directory.appending(path: name))
+    }
+
+    func connectionsToolset(of profile: String) async throws -> JSONValue {
+        var read = hermesRequest("api/tools/toolsets", on: server)
+        read.url?.append(queryItems: [URLQueryItem(name: "profile", value: profile)])
+        guard case .array(let rows) = try await fetch(read, with: urlSession, as: JSONValue.self) else { return .null }
+        return rows.first { if case .object(let row) = $0 { return row["name"] == .string("connections") } else { return false } } ?? .null
+    }
+
+    func send(_ method: String, _ path: String, body: JSONValue) async throws {
+        var request = hermesRequest(path, on: server)
+        request.url?.append(queryItems: [URLQueryItem(name: "profile", value: target)])
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        _ = try await fetch(request, with: urlSession, as: JSONValue.self)
+    }
+
+    func read(_ method: String, _ params: [String: JSONValue] = [:]) async -> JSONValue {
+        var withProfile = params
+        withProfile["profile"] = .string(target)
+        do { return try await gateway.call(method, withProfile, as: JSONValue.self) } catch { return .object(["error": .string("\(error)")]) }
+    }
+
+    let account = JSONValue.object(["owner": .object(["type": .string("account")])])
+    do {
+        try save(try await connectionsToolset(of: profile), as: "tools.toolsets.connections.crew-test.v1.0.0.json")
+        _ = try await gateway.call("profiles.create", ["name": JSONValue.string(target), "mirror_credentials": .bool(true), "no_skills": .bool(true), "no_alias": .bool(true)], as: JSONValue.self)
+        let before = try await connectionsToolset(of: target)
+        try await send("PUT", "api/tools/toolsets/connections", body: .object(["enabled": .bool(false)]))
+        let after = try await connectionsToolset(of: target)
+        print("connections toolset before: \(before) after: \(after)")
+        try save(.object(["before": before, "after": after]), as: "tools.toolsets.connections.toggle.v1.0.0.json")
+        let listOff = await read("connectors.list", ["owner": .object(["type": .string("account")])])
+        print("list with toolset off: \(String("\(listOff)".prefix(120)))")
+        try save(listOff, as: "connectors.list.toolset-off.v1.0.0.json")
+
+        try await send("PUT", "api/config", body: .object(["config": .object(["tools": .object(["connectors": .object(["enabled": .bool(false)])])])]))
+        let configOff = await read("connectors.list", ["owner": .object(["type": .string("account")])])
+        print("list with config off: \(String("\(configOff)".prefix(160)))")
+        try save(configOff, as: "connectors.list.config-off.v1.0.0.json")
+        for method in ["connectors.catalog", "connectors.accounts", "connectors.policy.get"] {
+            let answer = await read(method)
+            print("\(method) with config off: \(String("\(answer)".prefix(200)))")
+            try save(answer, as: "\(method).config-off.v1.0.0.json")
+        }
+    } catch {
+        print("FAIL probe step threw: \(error)")
+    }
+
+    var delete = hermesRequest("api/profiles/\(target)", on: server)
+    delete.httpMethod = "DELETE"
+    delete.timeoutInterval = 45
+    do { _ = try await fetch(delete, with: urlSession, as: JSONValue.self) } catch { print("FAIL delete \(target): \(error)") }
+    let profiles = String(decoding: try await fetchData(hermesRequest("api/profiles", on: server), with: urlSession), as: UTF8.self)
+    print(profiles.contains("\"\(target)\"") ? "FAIL throwaway still listed" : "throwaway bot deleted")
+    await gateway.disconnect()
+    exit(0)
+}
+
 if CommandLine.arguments.contains("gallery") {
     let target = "crew-test-gallery"
     let token = "crew-probe-dummy-github"
@@ -86,7 +216,7 @@ if CommandLine.arguments.contains("gallery") {
                 check(false, "\(extra.name) builds a body")
                 continue
             }
-            try await store.add(body, catalog: false, on: server, with: urlSession)
+            try await store.add(body, on: server, with: urlSession)
         }
         check(store.servers?.map(\.name).sorted() == ["github", "granola", "zapier"], "all three extras listed: \(store.servers?.map(\.name) ?? [])")
 
@@ -150,7 +280,7 @@ if CommandLine.arguments.contains("toollist") {
     print("original cli: \(original)")
     let store = BotConnections(profile: profile)
     do {
-        try await store.add(["name": .string("deepwiki"), "env": .object([:])], catalog: true, on: server, with: urlSession)
+        try await store.add(["name": .string("deepwiki"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("none")], on: server, with: urlSession)
         check(try await cli() == original + [.string("deepwiki")], "adding deepwiki lists it after the existing entries")
         let raw = try await rawConfigText(of: profile, on: server, with: urlSession)
         let listText = String(decoding: try JSONEncoder().encode(JSONValue.array(try await cli() ?? [])), as: UTF8.self)
@@ -201,10 +331,10 @@ if CommandLine.arguments.contains("addto") {
         for target in targets {
             _ = try await gateway.call("profiles.create", ["name": JSONValue.string(target), "mirror_credentials": .bool(false), "no_skills": .bool(true), "no_alias": .bool(true)], as: JSONValue.self)
         }
-        try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-source")], catalog: false, on: server, with: urlSession)
-        try await store.add(["name": .string("deepwiki"), "env": .object([:])], catalog: true, on: server, with: urlSession)
-        try await store.add(["name": .string("linear"), "env": .object([:])], catalog: true, on: server, with: urlSession)
-        try await keyed.add(["name": .string("notes"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-notes")], catalog: false, on: server, with: urlSession)
+        try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-source")], on: server, with: urlSession)
+        try await store.add(["name": .string("deepwiki"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("none")], on: server, with: urlSession)
+        try await store.add(["name": .string("linear"), "url": .string("https://mcp.linear.app/mcp"), "auth": .string("oauth")], on: server, with: urlSession)
+        try await keyed.add(["name": .string("notes"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-notes")], on: server, with: urlSession)
         var setKey = hermesRequest("api/env", on: server, json: ["key": keyVariable, "value": "crew-probe-dummy-target", "profile": targets[1]])
         setKey.httpMethod = "PUT"
         setKey.url?.append(queryItems: [URLQueryItem(name: "profile", value: targets[1])])
@@ -282,8 +412,8 @@ guard before.isEmpty else {
 
 let store = BotConnections(profile: profile)
 do {
-    try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-old")], catalog: false, on: server, with: urlSession)
-    try await store.add(["name": .string("deepwiki"), "env": .object([:])], catalog: true, on: server, with: urlSession)
+    try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-old")], on: server, with: urlSession)
+    try await store.add(["name": .string("deepwiki"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("none")], on: server, with: urlSession)
     let added = try await rawServers()
     check(Set(added.keys) == ["deepwiki", keyServer], "both connections added")
     check("\(added[keyServer] ?? .null)".contains("${\(keyVariable)}"), "the dummy key is a reference")

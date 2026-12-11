@@ -165,6 +165,7 @@ enum Snapshot: String {
     case connectOnePassword = "connect-1password"
     case inspectorConnections = "inspector-connections"
     case addConnection = "add-connection"
+    case addConnectionApp = "add-connection-app"
     case customConnection = "custom-connection"
     case githubConnection = "github-connection"
     case connectionPage = "connection-page"

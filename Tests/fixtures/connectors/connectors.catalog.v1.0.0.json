@@ -1,0 +1,424 @@
+{
+  "connectors" : [
+    {
+      "category" : "Developer",
+      "description" : "Use Adobe Marketing Agent through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/adobe_marketing_agent_mcp",
+      "name" : "Adobe Marketing Agent",
+      "slug" : "adobe_marketing_agent_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Ahrefs through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/ahrefs_mcp",
+      "name" : "Ahrefs",
+      "slug" : "ahrefs_mcp"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Read and edit bases, tables, and records",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/airtable",
+      "name" : "Airtable",
+      "slug" : "airtable"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Amplitude through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/amplitude_mcp",
+      "name" : "Amplitude",
+      "slug" : "amplitude_mcp"
+    },
+    {
+      "category" : "Sales and support",
+      "description" : "Find contacts and manage outreach",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/apollo",
+      "name" : "Apollo",
+      "slug" : "apollo"
+    },
+    {
+      "category" : "Work management",
+      "description" : "Read and manage tasks and projects",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/asana",
+      "name" : "Asana",
+      "slug" : "asana"
+    },
+    {
+      "category" : "Sales and support",
+      "description" : "Read and manage candidates, jobs, and interviews",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/ashby",
+      "name" : "Ashby",
+      "slug" : "ashby"
+    },
+    {
+      "category" : "Data and monitoring",
+      "description" : "Investigate monitors, incidents, and logs",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/better_stack_mcp",
+      "name" : "Better Stack",
+      "slug" : "better_stack_mcp"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Find, read, and manage files and folders",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/box",
+      "name" : "Box",
+      "slug" : "box"
+    },
+    {
+      "category" : "Work management",
+      "description" : "Read bookings and manage scheduling links",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/calendly",
+      "name" : "Calendly",
+      "slug" : "calendly"
+    },
+    {
+      "category" : "Design and media",
+      "description" : "Find, create, and edit designs",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/canva_mcp",
+      "name" : "Canva",
+      "slug" : "canva_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Cashfree Payments through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/cashfree_payments_mcp",
+      "name" : "Cashfree Payments",
+      "slug" : "cashfree_payments_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Circleback through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/circleback_mcp",
+      "name" : "Circleback",
+      "slug" : "circleback_mcp"
+    },
+    {
+      "category" : "Data and monitoring",
+      "description" : "Query ClickHouse Cloud data",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/clickhouse_mcp",
+      "name" : "ClickHouse",
+      "slug" : "clickhouse_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Clickup through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/clickup_mcp",
+      "name" : "Clickup",
+      "slug" : "clickup_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Manage zones, DNS, Workers, and storage",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/cloudflare_mcp",
+      "name" : "Cloudflare",
+      "slug" : "cloudflare_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Coinbase Agents through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/coinbase_agents_mcp",
+      "name" : "Coinbase Agents",
+      "slug" : "coinbase_agents_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Coinbase Wallet through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/coinbase_wallet_mcp",
+      "name" : "Coinbase Wallet",
+      "slug" : "coinbase_wallet_mcp"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Search, read, and write wiki pages",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/confluence",
+      "name" : "Confluence",
+      "slug" : "confluence"
+    },
+    {
+      "category" : "Sales and support",
+      "description" : "Manage people, campaigns, and broadcasts",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/customerio_mcp",
+      "name" : "Customer.io",
+      "slug" : "customerio_mcp"
+    },
+    {
+      "category" : "Data and monitoring",
+      "description" : "Investigate metrics, logs, incidents, and dashboards",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/datadog_mcp",
+      "name" : "Datadog",
+      "slug" : "datadog_mcp"
+    },
+    {
+      "category" : "Communication",
+      "description" : "Post and moderate in a server as a bot",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/discordbot",
+      "name" : "Discord Bot",
+      "slug" : "discordbot"
+    },
+    {
+      "category" : "Communication",
+      "description" : "Read, search, draft, and send email",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/gmail",
+      "name" : "Gmail",
+      "slug" : "gmail"
+    },
+    {
+      "category" : "Work management",
+      "description" : "Read your schedule and create or change events",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/googlecalendar",
+      "name" : "Google Calendar",
+      "slug" : "googlecalendar"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Read, write, and edit documents",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/googledocs",
+      "name" : "Google Docs",
+      "slug" : "googledocs"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Find, read, and organise files",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/googledrive",
+      "name" : "Google Drive",
+      "slug" : "googledrive"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Create, read, and edit presentations",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/googleslides",
+      "name" : "Google Slides",
+      "slug" : "googleslides"
+    },
+    {
+      "category" : "Work management",
+      "description" : "Read and manage to-do lists",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/googletasks",
+      "name" : "Google Tasks",
+      "slug" : "googletasks"
+    },
+    {
+      "category" : "Work management",
+      "description" : "Search meeting notes and transcripts",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/granola_mcp",
+      "name" : "Granola",
+      "slug" : "granola_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Greptile through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/greptile_mcp",
+      "name" : "Greptile",
+      "slug" : "greptile_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Higgsfield through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/higgsfield_mcp",
+      "name" : "Higgsfield",
+      "slug" : "higgsfield_mcp"
+    },
+    {
+      "category" : "Sales and support",
+      "description" : "Read conversations, contacts, and help articles",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/intercom_mcp",
+      "name" : "Intercom",
+      "slug" : "intercom_mcp"
+    },
+    {
+      "category" : "Work management",
+      "description" : "Search, create, and update issues",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/jira",
+      "name" : "Jira",
+      "slug" : "jira"
+    },
+    {
+      "category" : "Work management",
+      "description" : "Search, create, and update issues and projects",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/linear",
+      "name" : "Linear",
+      "slug" : "linear"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Memelord through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/memelord_mcp",
+      "name" : "Memelord",
+      "slug" : "memelord_mcp"
+    },
+    {
+      "category" : "Data and monitoring",
+      "description" : "Run questions and read dashboards",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/metabase",
+      "name" : "Metabase",
+      "slug" : "metabase"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Search and read product documentation",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/mintlify_mcp",
+      "name" : "Mintlify",
+      "slug" : "mintlify_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Manage Postgres projects and branches, and run SQL",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/neon_mcp",
+      "name" : "Neon",
+      "slug" : "neon_mcp"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Search, read, and edit pages and databases",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/notion",
+      "name" : "Notion",
+      "slug" : "notion"
+    },
+    {
+      "category" : "Files and docs",
+      "description" : "Create, send, and track documents",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/pandadoc_mcp",
+      "name" : "PandaDoc",
+      "slug" : "pandadoc_mcp"
+    },
+    {
+      "category" : "Sales and support",
+      "description" : "Look up people and company records",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/peopledatalabs",
+      "name" : "People Data Labs",
+      "slug" : "peopledatalabs"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Plaid through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/plaid_mcp",
+      "name" : "Plaid",
+      "slug" : "plaid_mcp"
+    },
+    {
+      "category" : "Sales and support",
+      "description" : "Read and answer customer support threads",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/plain",
+      "name" : "Plain",
+      "slug" : "plain"
+    },
+    {
+      "category" : "Data and monitoring",
+      "description" : "Query product analytics and feature flags",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/posthog_mcp",
+      "name" : "PostHog",
+      "slug" : "posthog_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Pylon through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/pylon_mcp",
+      "name" : "Pylon",
+      "slug" : "pylon_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Manage projects, services, and deployments",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/railway",
+      "name" : "Railway",
+      "slug" : "railway"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Ramp through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/ramp_mcp",
+      "name" : "Ramp",
+      "slug" : "ramp_mcp"
+    },
+    {
+      "category" : "Communication",
+      "description" : "Send and manage transactional email",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/resend_mcp",
+      "name" : "Resend",
+      "slug" : "resend_mcp"
+    },
+    {
+      "category" : "Data and monitoring",
+      "description" : "Research keywords, domains, and competitors",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/semrush",
+      "name" : "Semrush",
+      "slug" : "semrush"
+    },
+    {
+      "category" : "Communication",
+      "description" : "Send email and manage lists and templates",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/sendgrid",
+      "name" : "SendGrid",
+      "slug" : "sendgrid"
+    },
+    {
+      "category" : "Data and monitoring",
+      "description" : "Investigate issues, events, and releases",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/sentry_mcp",
+      "name" : "Sentry",
+      "slug" : "sentry_mcp"
+    },
+    {
+      "category" : "Commerce",
+      "description" : "Manage products, orders, and customers",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/shopify",
+      "name" : "Shopify",
+      "slug" : "shopify"
+    },
+    {
+      "category" : "Communication",
+      "description" : "Read and post messages, and search channels",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/slack",
+      "name" : "Slack",
+      "slug" : "slack"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Statsig through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/statsig_mcp",
+      "name" : "Statsig",
+      "slug" : "statsig_mcp"
+    },
+    {
+      "category" : "Commerce",
+      "description" : "Read and manage customers, products, and payments",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/stripe_mcp",
+      "name" : "Stripe",
+      "slug" : "stripe_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Manage projects, databases, and functions",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/supabase",
+      "name" : "Supabase",
+      "slug" : "supabase"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Todoist through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/todoist_mcp",
+      "name" : "Todoist",
+      "slug" : "todoist_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Manage SQLite databases and groups",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/turso",
+      "name" : "Turso",
+      "slug" : "turso"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Manage projects and deployments, and read logs",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/vercel_mcp",
+      "name" : "Vercel",
+      "slug" : "vercel_mcp"
+    },
+    {
+      "category" : "Developer",
+      "description" : "Use Wispr Flow through Hermes",
+      "logo_url" : "https:\/\/logos.composio.dev\/api\/wispr_flow_mcp",
+      "name" : "Wispr Flow",
+      "slug" : "wispr_flow_mcp"
+    }
+  ]
+}

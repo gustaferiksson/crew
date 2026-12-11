@@ -74,6 +74,68 @@ func keyIsSet() async throws -> Bool {
     try await keyRow()?["is_set"] == .bool(true)
 }
 
+if CommandLine.arguments.contains("connectors") {
+    let directory = URL(fileURLWithPath: #filePath).appending(path: "../../fixtures/connectors").standardized
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let scrubbedKeys: Set<String> = ["connection_id", "label", "alias", "email", "account_id", "user_id", "member_id", "org_id", "revision", "etag"]
+
+    func scrub(_ value: JSONValue, key: String = "") -> JSONValue {
+        switch value {
+        case .string where scrubbedKeys.contains(key):
+            return .string("<\(key)>")
+        case .string(let text) where text.contains("@"):
+            return .string("<email>")
+        case .object(let members):
+            return .object(members.reduce(into: [:]) { $0[$1.key] = scrub($1.value, key: $1.key) })
+        case .array(let items):
+            return .array(items.map { scrub($0, key: key) })
+        default:
+            return value
+        }
+    }
+
+    func record(_ method: String, _ params: [String: JSONValue]) async -> JSONValue {
+        let name = "\(method).v1.0.0.json"
+        var withProfile = params
+        withProfile["profile"] = .string(profile)
+        let outcome: JSONValue
+        do {
+            outcome = try await gateway.call(method, withProfile, as: JSONValue.self)
+        } catch {
+            outcome = .object(["error": .string("\(error)")])
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try? encoder.encode(scrub(outcome)).write(to: directory.appending(path: name))
+        print("\(method) -> \(name)")
+        return outcome
+    }
+
+    let catalog = await record("connectors.catalog", [:])
+    _ = await record("connectors.list", ["owner": .object(["type": .string("account")])])
+    _ = await record("connectors.accounts", [:])
+    _ = await record("connectors.policy.get", [:])
+    if case .object(let result) = catalog, case .array(let rows) = result["connectors"] ?? .null,
+       case .object(let first) = rows.first ?? .null, case .string(let slug) = first["slug"] ?? .null {
+        _ = await record("connectors.tools", ["slug": .string(slug), "refresh": .bool(false)])
+    }
+    if case .object(let roster) = try await gateway.call("profiles.list", [String: JSONValue](), as: JSONValue.self), case .array(let profiles) = roster["profiles"] ?? .null {
+        let names = profiles.compactMap { row -> String? in
+            guard case .object(let fields) = row, case .string(let name) = fields["name"] ?? .null else { return nil }
+            return name
+        }
+        var revisions: [String: JSONValue] = [:]
+        for name in names {
+            guard case .object(let policy) = try await gateway.call("connectors.policy.get", ["profile": JSONValue.string(name)], as: JSONValue.self),
+                  case .object(let effective) = policy["effective"] ?? .null else { continue }
+            revisions[name] = effective["revision"]
+        }
+        print("policy revisions: \(Set(revisions.values).count) distinct over \(revisions.count) of \(names.count) profiles")
+    }
+    await gateway.disconnect()
+    exit(0)
+}
+
 if CommandLine.arguments.contains("gallery") {
     let target = "crew-test-gallery"
     let token = "crew-probe-dummy-github"

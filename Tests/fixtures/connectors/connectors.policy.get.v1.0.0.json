@@ -1,0 +1,31 @@
+{
+  "effective" : {
+    "issued_at_ms" : 1796994278380,
+    "mode" : "unrestricted",
+    "revision" : "<revision>",
+    "version" : 1
+  },
+  "layers" : [
+    {
+      "body" : {
+        "mode" : "unrestricted"
+      },
+      "kind" : "org",
+      "revision" : "<revision>"
+    },
+    {
+      "body" : {
+        "mode" : "unrestricted"
+      },
+      "kind" : "role",
+      "revision" : "<revision>"
+    },
+    {
+      "body" : {
+        "mode" : "unrestricted"
+      },
+      "kind" : "member",
+      "revision" : "<revision>"
+    }
+  ]
+}

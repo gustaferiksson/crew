@@ -1,0 +1,178 @@
+{
+  "connector" : "adobe_marketing_agent_mcp",
+  "etag" : "<etag>",
+  "fetched_at" : 1796994215.1638367,
+  "source" : "cache",
+  "stale" : false,
+  "toolkit_version" : "20261018_00",
+  "tools" : [
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "This MCP server offers a comprehensive suite of capabilities designed to enhance user experience with Adobe Experience Platform and related applications. It enables users to analyze audience and segment sizes over time, investigate historical trends and anomalies, and retrieve detailed product knowledge and best practices. Additionally, it facilitates the discovery of relevant XDM fields, provides operational insights into various AEP entities, and supports journey performance analysis, all while generating visualizations and data tables for business metrics, thereby streamlining data-driven decision-making processes.",
+      "facet" : "read",
+      "hints" : [
+        "readOnlyHint"
+      ],
+      "name" : "Adobe-marketing-agent-mcp-widget",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_ADOBE_MARKETING_AGENT_MCP_WIDGET"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "\n        Interactive widget to view and manage user context. Use this to display current\n        organization, sandbox, and dataview, and to allow the user to switch between them.\n        Call this widget when the user wants to see their context, list available sandboxes,\n        list available dataviews, list available organizations, change sandbox,\n        change dataview, or switch organization.\n        Note: Users refer to sandboxes by title (e.g. \"Production\"), not by name (e.g. \"prod\").\n    ",
+      "facet" : "write",
+      "hints" : [
+        "updateHint"
+      ],
+      "name" : "Core-context-management-widget",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_CONTEXT_MANAGEMENT_WIDGET"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "\n        Call this widget when the user wants to provide feedback or rate their experience.\n\n        This displays an interactive feedback form with thumbs up\/down buttons and rating categories.\n        Users can select sentiment (like\/dislike) and provide additional comments.\n\n        If widgets are not supported by the surface, the system will automatically fall back\n        to text-based feedback using core-provide_feedback tool.\n    ",
+      "facet" : "read",
+      "hints" : [
+        "readOnlyHint"
+      ],
+      "name" : "Core-feedback-widget",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_FEEDBACK_WIDGET"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "Get task status and events for an async task. Use cursor to get only new events since last poll.",
+      "facet" : "read",
+      "hints" : [
+        "readOnlyHint"
+      ],
+      "name" : "Core-get task",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_GET_TASK"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "List async tasks for a conversation context_id.",
+      "facet" : "read",
+      "hints" : [
+        "readOnlyHint"
+      ],
+      "name" : "Core-list tasks",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_LIST_TASKS"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "Submit the user's final decision to complete or cancel a pending plan.\n\nUse this tool when the system has proposed a plan step that requires user confirmation before it can be executed — such as creating an audience, a journey, a campaign, or any other entity. This is the final step that completes the plan.\n\nALWAYS use this tool when:\n- The system is waiting for the user's decision to proceed with a plan\n- The user provides an explicit approve or reject response to a pending proposal\n- User says \"approve\", \"go ahead\", \"create it\", \"looks good\", \"confirm\", \"do it\"\n- User says \"reject\", \"cancel\", \"don't create it\", \"decline\", \"stop\"\n\nParameters:\n- decision (required): \"approve\" to confirm and execute the plan, \"reject\" to cancel it\n\nReturns the final orchestrator response confirming the plan was completed or cancelled.",
+      "facet" : "destructive",
+      "hints" : [
+        "destructiveHint"
+      ],
+      "name" : "Core-plan completion decision",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_PLAN_COMPLETION_DECISION"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "Submit user feedback about their experience with the AI assistant.\n\nAccepts a query parameter with the user's feedback message. Automatically classifies sentiment and submits to the feedback API. Use core-feedback-widget instead if the user wants to see a feedback form.",
+      "facet" : "write",
+      "hints" : [
+        "createHint"
+      ],
+      "name" : "Core-provide feedback",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_PROVIDE_FEEDBACK"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "Set the current dataview context. Use this when the user wants to switch to a different dataview.",
+      "facet" : "write",
+      "hints" : [
+        "updateHint"
+      ],
+      "name" : "Core-set dataview",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_SET_DATAVIEW"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "Set the current sandbox context. Use this when the user wants to switch to a different sandbox. The response contains the displayValue (e.g., 'Prod - Production (VA7)') which should be used when talking to the user.",
+      "facet" : "write",
+      "hints" : [
+        "updateHint"
+      ],
+      "name" : "Core-set sandbox",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_SET_SANDBOX"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "Switch to a different organization by exchanging the current token. Provide the organization name or IMS Org ID. Use list_orgs to see available organizations first.",
+      "facet" : "write",
+      "hints" : [
+        "updateHint"
+      ],
+      "name" : "Core-switch org",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_SWITCH_ORG"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "This core system tool updates the current sandbox and\/or dataview context for the session.\n\nParameters:\n- sandboxName (optional): Name of the sandbox to set as current context it's usually one word\n- dataviewName (optional): Name of the dataview to set as current context\n\nThe tool will:\n1. Fetch the ID for each provided name from Adobe APIs\n2. Update the session store with the IDs\n3. Return confirmation of what was updated\n\nNote: At least one parameter must be provided based on what you want to change (sandbox\/dataview). Use list_dataviews or list_sandboxes to see available options first.",
+      "facet" : "write",
+      "hints" : [
+        "updateHint"
+      ],
+      "name" : "Core-switch sandbox dataview",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_SWITCH_SANDBOX_DATAVIEW"
+    },
+    {
+      "categories" : [
+
+      ],
+      "deprecated" : false,
+      "description" : "Read or clear the current user's persisted preferences (sandbox, dataview, org, region).\n\nPreferences persist for 90 days across sessions and surfaces. Set automatically when the user configures a sandbox or dataview.\n\nParameters:\n- action (optional): \"get\" (default) to read, \"clear\" to delete\n\nReturns JSON with sandbox_name, sandbox_id, dataview_id, dataview_name, org_id, region, updated_at. Fields are null when not set.",
+      "facet" : "destructive",
+      "hints" : [
+        "destructiveHint"
+      ],
+      "name" : "Core-user preferences",
+      "no_auth" : false,
+      "slug" : "ADOBE_MARKETING_AGENT_MCP_CORE_USER_PREFERENCES"
+    }
+  ]
+}

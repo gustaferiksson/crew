@@ -216,7 +216,7 @@ if CommandLine.arguments.contains("gallery") {
                 check(false, "\(extra.name) builds a body")
                 continue
             }
-            try await store.add(body, catalog: false, on: server, with: urlSession)
+            try await store.add(body, on: server, with: urlSession)
         }
         check(store.servers?.map(\.name).sorted() == ["github", "granola", "zapier"], "all three extras listed: \(store.servers?.map(\.name) ?? [])")
 
@@ -280,7 +280,7 @@ if CommandLine.arguments.contains("toollist") {
     print("original cli: \(original)")
     let store = BotConnections(profile: profile)
     do {
-        try await store.add(["name": .string("deepwiki"), "env": .object([:])], catalog: true, on: server, with: urlSession)
+        try await store.add(["name": .string("deepwiki"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("none")], on: server, with: urlSession)
         check(try await cli() == original + [.string("deepwiki")], "adding deepwiki lists it after the existing entries")
         let raw = try await rawConfigText(of: profile, on: server, with: urlSession)
         let listText = String(decoding: try JSONEncoder().encode(JSONValue.array(try await cli() ?? [])), as: UTF8.self)
@@ -331,10 +331,10 @@ if CommandLine.arguments.contains("addto") {
         for target in targets {
             _ = try await gateway.call("profiles.create", ["name": JSONValue.string(target), "mirror_credentials": .bool(false), "no_skills": .bool(true), "no_alias": .bool(true)], as: JSONValue.self)
         }
-        try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-source")], catalog: false, on: server, with: urlSession)
-        try await store.add(["name": .string("deepwiki"), "env": .object([:])], catalog: true, on: server, with: urlSession)
-        try await store.add(["name": .string("linear"), "env": .object([:])], catalog: true, on: server, with: urlSession)
-        try await keyed.add(["name": .string("notes"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-notes")], catalog: false, on: server, with: urlSession)
+        try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-source")], on: server, with: urlSession)
+        try await store.add(["name": .string("deepwiki"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("none")], on: server, with: urlSession)
+        try await store.add(["name": .string("linear"), "url": .string("https://mcp.linear.app/mcp"), "auth": .string("oauth")], on: server, with: urlSession)
+        try await keyed.add(["name": .string("notes"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-notes")], on: server, with: urlSession)
         var setKey = hermesRequest("api/env", on: server, json: ["key": keyVariable, "value": "crew-probe-dummy-target", "profile": targets[1]])
         setKey.httpMethod = "PUT"
         setKey.url?.append(queryItems: [URLQueryItem(name: "profile", value: targets[1])])
@@ -412,8 +412,8 @@ guard before.isEmpty else {
 
 let store = BotConnections(profile: profile)
 do {
-    try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-old")], catalog: false, on: server, with: urlSession)
-    try await store.add(["name": .string("deepwiki"), "env": .object([:])], catalog: true, on: server, with: urlSession)
+    try await store.add(["name": .string(keyServer), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("header"), "bearer_token": .string("crew-probe-dummy-old")], on: server, with: urlSession)
+    try await store.add(["name": .string("deepwiki"), "url": .string("https://mcp.deepwiki.com/mcp"), "auth": .string("none")], on: server, with: urlSession)
     let added = try await rawServers()
     check(Set(added.keys) == ["deepwiki", keyServer], "both connections added")
     check("\(added[keyServer] ?? .null)".contains("${\(keyVariable)}"), "the dummy key is a reference")

@@ -213,7 +213,7 @@ struct ConnectionIcon: View {
     let name: String
 
     private static let colors: [Color] = [.blue, .indigo, .purple, .pink, .orange, .teal, .green, .cyan]
-    private static let tints: [ConnectionCategory: Color] = [.productivity: .blue, .developer: .indigo, .data: .teal, .business: .green, .design: .pink, .reference: .orange, .travel: .cyan]
+    private static let tints: [ConnectionCategory: Color] = [.productivity: .blue, .developer: .indigo]
 
     var body: some View {
         let look = connectionLooks[name]
@@ -238,10 +238,20 @@ struct AddConnectionSheet: View {
 
     @Environment(Connection.self) private var connection
     @Environment(\.dismiss) private var dismiss
+    @State private var hosted: HostedStore
     @State private var query = ""
 
+    init(bot: Bot, store: BotConnections, hosted: HostedStore = HostedStore()) {
+        self.bot = bot
+        self.store = store
+        _hosted = State(initialValue: hosted)
+    }
+
     var body: some View {
-        let sections = gallerySections(catalog: store.catalog ?? [], servers: store.servers ?? [], query: query)
+        let sections = hostedSections(apps: hosted.apps, order: hosted.order, connected: hosted.connected, query: query)
+        let extras = connectionExtras.filter { extra in
+            query.isEmpty || [connectionLooks[extra.name]?.title ?? extra.name, extra.name, extra.description].contains { $0.localizedStandardContains(query) }
+        }
         NavigationStack {
             Form {
                 #if os(macOS)
@@ -261,40 +271,18 @@ struct AddConnectionSheet: View {
                 } footer: {
                     Text("A server's address, or a command the server runs.")
                 }
-                if let catalog = store.catalog, !catalog.isEmpty {
-                    if sections.isEmpty {
-                        Section {
-                        } header: {
-                            Text("No Results for “\(query)”")
-                        }
-                    }
-                    ForEach(sections, id: \.category) { section in
-                        Section(section.category.rawValue) {
-                            ForEach(section.entries) { entry in
-                                NavigationLink {
-                                    CatalogEntryForm(entry: entry, store: store) { dismiss() }
-                                } label: {
-                                    CatalogRow(entry: entry)
-                                }
-                                .disabled(entry.installed)
+                hostedContent(sections, hasExtras: !extras.isEmpty)
+                if !extras.isEmpty {
+                    Section("Other Ways to Connect") {
+                        ForEach(extras) { extra in
+                            let installed = (store.servers ?? []).contains { $0.name == extra.name }
+                            NavigationLink {
+                                CatalogEntryForm(entry: extra, store: store) { dismiss() }
+                            } label: {
+                                CatalogRow(entry: extra, installed: installed)
                             }
+                            .disabled(installed)
                         }
-                    }
-                } else if store.catalog != nil || store.catalogFailed {
-                    Section {
-                        HStack(spacing: 8) {
-                            Text("Couldn't load the catalog.")
-                                .foregroundStyle(.secondary)
-                            Spacer(minLength: 8)
-                            Button("Try Again") { loadCatalog() }
-                                .buttonStyle(.borderless)
-                                .disabled(connection.state != .connected)
-                        }
-                    }
-                } else {
-                    Section {
-                        ProgressView()
-                            .controlSize(.small)
                     }
                 }
             }
@@ -311,22 +299,64 @@ struct AddConnectionSheet: View {
                     Button("Cancel", systemImage: "xmark", role: .cancel) { dismiss() }
                 }
             }
-            .task { loadCatalog() }
+            .task { await reload() }
         }
         #if os(macOS)
         .frame(width: 420, height: 560)
         #endif
     }
 
-    private func loadCatalog() {
-        guard let server = connection.session?.server else { return }
-        let urlSession = connection.urlSession
-        Task { await store.loadCatalog(on: server, with: urlSession) }
+    @ViewBuilder private func hostedContent(_ sections: [HostedSection], hasExtras: Bool) -> some View {
+        switch hosted.load {
+        case .loading:
+            Section {
+                ProgressView()
+                    .controlSize(.small)
+            }
+        case .failed:
+            Section {
+                HStack(spacing: 8) {
+                    Text("Couldn't load apps.")
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 8)
+                    Button("Try Again") { Task { await reload() } }
+                        .buttonStyle(.borderless)
+                        .disabled(connection.state != .connected)
+                }
+            }
+        case .unavailable(.server):
+            Section {} header: { Text("Hosted apps aren't available on this server.") }
+        case .unavailable(.offInBot):
+            Section {} header: { Text("Hosted apps are turned off in \(bot.title)'s configuration.") }
+        case .unavailable(.signedOut):
+            Section {} header: { Text("Sign in to Nous in Hermes Desktop to connect apps.") }
+        case .ready:
+            if sections.isEmpty, !hasExtras {
+                Section {} header: { Text("No Results for “\(query)”") }
+            }
+            ForEach(sections) { section in
+                Section(section.title) {
+                    ForEach(section.apps) { app in
+                        NavigationLink {
+                            HostedAppPage(app: app, bot: bot, store: hosted) { dismiss() }
+                        } label: {
+                            HostedAppRow(app: app, state: hosted.state(of: app))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func reload() async {
+        guard let gateway = connection.gateway, let server = connection.session?.server else { return }
+        await hosted.reload(gateway: gateway, profile: bot.name, server: server, urlSession: connection.urlSession)
     }
 }
 
 private struct CatalogRow: View {
     let entry: MCPCatalogEntry
+    let installed: Bool
 
     var body: some View {
         HStack(spacing: 12) {
@@ -340,7 +370,7 @@ private struct CatalogRow: View {
                     .lineLimit(2)
             }
             Spacer(minLength: 8)
-            if entry.installed {
+            if installed {
                 Text("Added")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
@@ -355,7 +385,6 @@ struct CatalogEntryForm: View {
     let done: () -> Void
 
     @Environment(Connection.self) private var connection
-    @State private var values: [String: String] = [:]
     @State private var token = ""
     @State private var failure: String?
     @State private var isSaving = false
@@ -364,13 +393,8 @@ struct CatalogEntryForm: View {
         connectionLooks[entry.name]?.title ?? entry.name
     }
 
-    private var isExtra: Bool {
-        !(store.catalog ?? []).contains { $0.name == entry.name }
-    }
-
     private var isComplete: Bool {
-        entry.requiredEnv.allSatisfy { !$0.required || !(values[$0.name] ?? "").trimmingCharacters(in: .whitespaces).isEmpty }
-            && (!isExtra || entry.authType != "header" || !token.trimmingCharacters(in: .whitespaces).isEmpty)
+        entry.authType != "header" || !token.trimmingCharacters(in: .whitespaces).isEmpty
     }
 
     var body: some View {
@@ -384,8 +408,8 @@ struct CatalogEntryForm: View {
                 Text(entry.description)
             }
             Section {
-                LabeledContent(entry.url == nil ? "Command" : "Address") {
-                    Text(entry.url ?? ([entry.command ?? ""] + entry.args).joined(separator: " "))
+                LabeledContent("Address") {
+                    Text(entry.url)
                         .lineLimit(1)
                         .truncationMode(.middle)
                         .textSelection(.enabled)
@@ -393,7 +417,7 @@ struct CatalogEntryForm: View {
             } footer: {
                 Text(entry.authType == "oauth" ? "After adding it, sign in from the Connections list." : entry.authType == "header" ? "Sent as a bearer token. Hermes keeps it in the bot's secrets." : "No sign-in needed.")
             }
-            if isExtra, entry.authType == "header" {
+            if entry.authType == "header" {
                 Section {
                     SecureField("API Key", text: $token, prompt: Text("Personal Access Token"))
                     if let page = connectionLooks[entry.name]?.tokenPage {
@@ -401,39 +425,6 @@ struct CatalogEntryForm: View {
                     }
                 } footer: {
                     Text("Choose the repositories and permissions it may use, such as Contents, Issues and Pull requests.")
-                }
-            }
-            if !entry.requiredEnv.isEmpty {
-                Section("Details") {
-                    ForEach(entry.requiredEnv, id: \.name) { spec in
-                        let value = Binding(get: { values[spec.name] ?? "" }, set: { values[spec.name] = $0 })
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(spec.prompt)
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                            Group {
-                                if spec.isSecret {
-                                    SecureField(spec.name, text: value)
-                                } else {
-                                    TextField(spec.name, text: value)
-                                }
-                            }
-                            .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            #endif
-                        }
-                    }
-                }
-            }
-            if !entry.postInstall.isEmpty {
-                Section {
-                    DisclosureGroup("Setup Notes") {
-                        Text(entry.postInstall.trimmingCharacters(in: .whitespacesAndNewlines))
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .textSelection(.enabled)
-                    }
                 }
             }
             if let failure {
@@ -464,15 +455,13 @@ struct CatalogEntryForm: View {
 
     private func add() {
         guard let server = connection.session?.server, !isSaving else { return }
-        let env = values.filter { !$0.value.isEmpty }.mapValues(JSONValue.string)
-        let extra = CustomConnection(name: entry.name, kind: .url, url: entry.url ?? "", auth: entry.authType == "header" ? .apiKey : .signIn, token: token)
-        guard let body = isExtra ? extra.body : ["name": .string(entry.name), "env": .object(env)] else { return }
+        guard let body = CustomConnection(name: entry.name, kind: .url, url: entry.url, auth: entry.authType == "header" ? .apiKey : .signIn, token: token).body else { return }
         isSaving = true
         failure = nil
         Task {
             defer { isSaving = false }
             do {
-                try await store.add(body, catalog: !isExtra, on: server, with: connection.urlSession)
+                try await store.add(body, on: server, with: connection.urlSession)
                 done()
             } catch {
                 failure = error.localizedDescription
@@ -587,7 +576,7 @@ struct CustomConnectionForm: View {
         Task {
             defer { isSaving = false }
             do {
-                try await store.add(body, catalog: false, on: server, with: connection.urlSession)
+                try await store.add(body, on: server, with: connection.urlSession)
                 done()
             } catch {
                 failure = error.localizedDescription

@@ -70,33 +70,13 @@ nonisolated struct MCPTestResult: Decodable, Equatable, Sendable {
     }
 }
 
-nonisolated struct MCPEnvSpec: Decodable, Equatable, Sendable {
-    let name: String
-    let prompt: String
-    let required: Bool
-
-    var isSecret: Bool {
-        ["KEY", "TOKEN", "SECRET", "PASSWORD"].contains { name.uppercased().contains($0) }
-    }
-}
-
-nonisolated struct MCPCatalogEntry: Decodable, Equatable, Identifiable, Sendable {
+nonisolated struct MCPCatalogEntry: Equatable, Identifiable, Sendable {
     let name: String
     let description: String
-    let transport: String
     let authType: String
-    let requiredEnv: [MCPEnvSpec]
-    let command: String?
-    let args: [String]
-    let url: String?
-    let postInstall: String
-    var installed: Bool
+    let url: String
 
     var id: String { name }
-}
-
-nonisolated struct MCPCatalog: Decodable, Sendable {
-    let entries: [MCPCatalogEntry]
 }
 
 nonisolated struct MCPOAuthFlow: Decodable, Sendable {
@@ -442,8 +422,6 @@ final class BotConnections {
     private(set) var busy: Set<MCPServer.ID> = []
     private(set) var signingIn: [MCPServer.ID: String] = [:]
     var failures: [MCPServer.ID: String] = [:]
-    private(set) var catalog: [MCPCatalogEntry]?
-    private(set) var catalogFailed = false
     private(set) var requests: [String] = []
     private let isFixture: Bool
 
@@ -452,13 +430,12 @@ final class BotConnections {
         isFixture = false
     }
 
-    init(fixture profile: String, servers: [MCPServer]?, loadFailed: Bool = false, tests: [MCPServer.ID: MCPTestResult] = [:], signingIn: [MCPServer.ID: String] = [:], catalog: [MCPCatalogEntry]? = nil) {
+    init(fixture profile: String, servers: [MCPServer]?, loadFailed: Bool = false, tests: [MCPServer.ID: MCPTestResult] = [:], signingIn: [MCPServer.ID: String] = [:]) {
         self.profile = profile
         self.servers = servers
         self.loadFailed = loadFailed
         self.tests = tests
         self.signingIn = signingIn
-        self.catalog = catalog
         isFixture = true
     }
 
@@ -480,16 +457,6 @@ final class BotConnections {
             }
         } catch {
             loadFailed = servers == nil
-        }
-    }
-
-    func loadCatalog(on server: URL, with urlSession: URLSession) async {
-        guard !isFixture else { return }
-        do {
-            catalog = try await fetch(mcpRequest("catalog", profile: profile, on: server), with: urlSession, as: MCPCatalog.self).entries
-            catalogFailed = false
-        } catch {
-            catalogFailed = catalog == nil
         }
     }
 
@@ -617,12 +584,11 @@ final class BotConnections {
         }
     }
 
-    func add(_ body: [String: JSONValue], catalog: Bool, on server: URL, with urlSession: URLSession) async throws {
+    func add(_ body: [String: JSONValue], on server: URL, with urlSession: URLSession) async throws {
         if isFixture { return requests.append("add") }
-        _ = try await fetch(mcpRequest(catalog ? "catalog/install" : "servers", profile: profile, method: "POST", body: body, on: server), with: urlSession, as: JSONValue.self)
+        _ = try await fetch(mcpRequest("servers", profile: profile, method: "POST", body: body, on: server), with: urlSession, as: JSONValue.self)
         try? await syncToolList(of: profile, on: server, with: urlSession)
         await load(on: server, with: urlSession)
-        await loadCatalog(on: server, with: urlSession)
     }
 
     func signIn(_ name: String, on server: URL, with urlSession: URLSession, browse: @escaping (URL) async throws -> Void) async {

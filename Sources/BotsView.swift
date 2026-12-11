@@ -100,6 +100,8 @@ struct BotsView: View {
             }
             .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
         }
+        // macOS 27 leaves a hard titlebar band over the chat after an animated inspector collapse.
+        .transaction(value: showsBot) { $0.disablesAnimations = !showsBot }
         .onReceive(NotificationCenter.default.publisher(for: .measureInspector)) { showsBot = $0.object as? Bool ?? false }
         #endif
         .sheet(isPresented: $isCreating) {

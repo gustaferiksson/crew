@@ -136,6 +136,74 @@ if CommandLine.arguments.contains("connectors") {
     exit(0)
 }
 
+if CommandLine.arguments.contains("hosted-gate") {
+    let directory = URL(fileURLWithPath: #filePath).appending(path: "../../fixtures/connectors").standardized
+    let target = "crew-test-hosted"
+
+    func save(_ value: JSONValue, as name: String) throws {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(value).write(to: directory.appending(path: name))
+    }
+
+    func connectionsToolset(of profile: String) async throws -> JSONValue {
+        var read = hermesRequest("api/tools/toolsets", on: server)
+        read.url?.append(queryItems: [URLQueryItem(name: "profile", value: profile)])
+        guard case .array(let rows) = try await fetch(read, with: urlSession, as: JSONValue.self) else { return .null }
+        return rows.first { if case .object(let row) = $0 { return row["name"] == .string("connections") } else { return false } } ?? .null
+    }
+
+    func send(_ method: String, _ path: String, body: JSONValue) async throws {
+        var request = hermesRequest(path, on: server)
+        request.url?.append(queryItems: [URLQueryItem(name: "profile", value: target)])
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONEncoder().encode(body)
+        _ = try await fetch(request, with: urlSession, as: JSONValue.self)
+    }
+
+    func read(_ method: String, _ params: [String: JSONValue] = [:]) async -> JSONValue {
+        var withProfile = params
+        withProfile["profile"] = .string(target)
+        do { return try await gateway.call(method, withProfile, as: JSONValue.self) } catch { return .object(["error": .string("\(error)")]) }
+    }
+
+    let account = JSONValue.object(["owner": .object(["type": .string("account")])])
+    do {
+        try save(try await connectionsToolset(of: profile), as: "tools.toolsets.connections.crew-test.v1.0.0.json")
+        _ = try await gateway.call("profiles.create", ["name": JSONValue.string(target), "mirror_credentials": .bool(true), "no_skills": .bool(true), "no_alias": .bool(true)], as: JSONValue.self)
+        let before = try await connectionsToolset(of: target)
+        try await send("PUT", "api/tools/toolsets/connections", body: .object(["enabled": .bool(false)]))
+        let after = try await connectionsToolset(of: target)
+        print("connections toolset before: \(before) after: \(after)")
+        try save(.object(["before": before, "after": after]), as: "tools.toolsets.connections.toggle.v1.0.0.json")
+        let listOff = await read("connectors.list", ["owner": .object(["type": .string("account")])])
+        print("list with toolset off: \(String("\(listOff)".prefix(120)))")
+        try save(listOff, as: "connectors.list.toolset-off.v1.0.0.json")
+
+        try await send("PUT", "api/config", body: .object(["config": .object(["tools": .object(["connectors": .object(["enabled": .bool(false)])])])]))
+        let configOff = await read("connectors.list", ["owner": .object(["type": .string("account")])])
+        print("list with config off: \(String("\(configOff)".prefix(160)))")
+        try save(configOff, as: "connectors.list.config-off.v1.0.0.json")
+        for method in ["connectors.catalog", "connectors.accounts", "connectors.policy.get"] {
+            let answer = await read(method)
+            print("\(method) with config off: \(String("\(answer)".prefix(200)))")
+            try save(answer, as: "\(method).config-off.v1.0.0.json")
+        }
+    } catch {
+        print("FAIL probe step threw: \(error)")
+    }
+
+    var delete = hermesRequest("api/profiles/\(target)", on: server)
+    delete.httpMethod = "DELETE"
+    delete.timeoutInterval = 45
+    do { _ = try await fetch(delete, with: urlSession, as: JSONValue.self) } catch { print("FAIL delete \(target): \(error)") }
+    let profiles = String(decoding: try await fetchData(hermesRequest("api/profiles", on: server), with: urlSession), as: UTF8.self)
+    print(profiles.contains("\"\(target)\"") ? "FAIL throwaway still listed" : "throwaway bot deleted")
+    await gateway.disconnect()
+    exit(0)
+}
+
 if CommandLine.arguments.contains("gallery") {
     let target = "crew-test-gallery"
     let token = "crew-probe-dummy-github"

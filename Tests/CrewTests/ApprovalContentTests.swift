@@ -8,19 +8,19 @@ private let gateDescription = "Server 'calendar' is configured 'trust: untrusted
     #expect(content.gate == .init(tool: "update_event", server: "calendar") && content.action == "update event")
     #expect(content.summary == nil && content.code == nil)
     #expect(content.rows == [
+        .init(label: "Summary", value: "Dinner"),
         .init(label: "Attendees", value: "a@example.com, b@example.com"),
+        .init(label: "Options", value: "Notify: Yes\nRetention Days: 30"),
         .init(label: "Calendar ID", value: "cal@example.com"),
         .init(label: "Event ID", value: "evt_1"),
-        .init(label: "Options", value: "Notify: Yes\nRetention Days: 30"),
-        .init(label: "Summary", value: "Dinner"),
     ])
     #expect(!content.isCutShort && content.rawArguments == nil)
 }
 
 @Test func anUnfamiliarToolWithArgumentsGetsItsProseAndRowsToo() {
     let content = ApprovalContent(command: "Tool 'archive_thread' wants to run on 'notes'.\n\nArguments:\n{\"threadId\": \"t1\"}", description: "Approve to run 'archive_thread' once, or deny. Archives the thread.")
-    #expect(content.gate == nil && content.code == nil)
-    #expect(content.summary == "Tool 'archive_thread' wants to run on 'notes'. Archives the thread.")
+    #expect(content.gate == .init(tool: "archive_thread", server: "notes") && content.action == "archive thread" && content.code == nil)
+    #expect(content.summary == "Archives the thread.")
     #expect(content.rows == [.init(label: "Thread ID", value: "t1")])
 }
 
@@ -37,4 +37,10 @@ private let gateDescription = "Server 'calendar' is configured 'trust: untrusted
 @Test func aGenericMcpGateOffersOnlyOnceAndDeny() {
     let request = ApprovalRequest(id: "p1", command: gateCommand, description: "", toolName: nil, choices: [.once, .session, .always, .deny])
     #expect(request.offers(.once) && request.offers(.deny) && !request.offers(.session) && !request.offers(.always))
+}
+
+@Test func rowsLeadWithWhatItIsThenWhenAndWhereAndEndWithIdentifiers() {
+    let command = "x\n\nArguments:\n{\"eventId\": \"e1\", \"end\": \"late\", \"zeta\": \"z\", \"description\": \"" + String(repeating: "long ", count: 30) + "\", \"location\": \"Hall\", \"start\": \"early\", \"summary\": \"Dinner\", \"alpha\": \"a\"}"
+    let labels = ApprovalContent(command: command, description: "").rows.map(\.label)
+    #expect(labels == ["Summary", "Start", "End", "Location", "Alpha", "Zeta", "Description", "Event ID"])
 }

@@ -1,5 +1,12 @@
 import Foundation
 
+private nonisolated extension Sequence {
+    func firstNonNil<T>(_ transform: (Element) -> T?) -> T? {
+        for element in self { if let value = transform(element) { return value } }
+        return nil
+    }
+}
+
 nonisolated struct ApprovalContent: Equatable, Sendable {
     struct Row: Equatable, Sendable {
         let label: String
@@ -27,8 +34,12 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
     init(command: String, description: String) {
         let (fields, raw) = SendApproval.arguments(in: command)
         let head = command.range(of: "Arguments:").map { String(command[..<$0.lowerBound]) } ?? command
-        let gate = SendApproval.gate(of: command).map { Gate(tool: $0.tool, server: $0.server) }
-        let prose = Self.prose(head)
+        let headSentences = Self.sentences(head)
+        let named = headSentences.firstNonNil { sentence in
+            sentence.firstMatch(of: /[Tt]ool '([^']+)'[^'\n]*'([^']+)'/).map { (sentence, Gate(tool: String($0.1), server: String($0.2))) }
+        }
+        let gate = SendApproval.gate(of: command).map { Gate(tool: $0.tool, server: $0.server) } ?? named?.1
+        let prose = Self.prose(headSentences.filter { $0 != named?.0 })
 
         self.gate = gate
         self.isCutShort = raw != nil && fields == nil
@@ -36,17 +47,35 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
         self.code = gate == nil && raw == nil && !prose.isEmpty ? head.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         let summary = [code == nil ? prose : "", Self.prose(description)].filter { !$0.isEmpty }.joined(separator: " ")
         self.summary = summary.isEmpty ? nil : summary
-        self.rows = (fields ?? [:]).sorted { $0.key < $1.key }.compactMap { key, value in
+        self.rows = (fields ?? [:]).sorted { Self.rank($0.key, $0.value) == Self.rank($1.key, $1.value) ? $0.key < $1.key : Self.rank($0.key, $0.value) < Self.rank($1.key, $1.value) }.compactMap { key, value in
             let text = Self.text(value)
             let label = Self.words(key)
             return text.isEmpty ? nil : Row(label: label.prefix(1).uppercased() + label.dropFirst(), value: text)
         }
     }
 
-    private static func prose(_ text: String) -> String {
+    private static let leading = ["summary", "title", "subject", "name", "to", "cc", "recipient", "recipients", "start", "end", "date", "when", "due", "location"]
+
+    private static func rank(_ key: String, _ value: JSONValue) -> Int {
+        let name = words(key).lowercased()
+        if let index = leading.firstIndex(of: name) { return index }
+        if name == "id" || name.hasSuffix(" id") { return leading.count + 2 }
+        if text(value).count > 80 || text(value).contains("\n") { return leading.count + 1 }
+        return leading.count
+    }
+
+    private static func sentences(_ text: String) -> [String] {
         text.replacing(/([.!?])\s+/) { "\($0.1)\n" }
             .split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+
+    private static func prose(_ text: String) -> String {
+        prose(sentences(text))
+    }
+
+    private static func prose(_ sentences: [String]) -> String {
+        sentences
             .filter { sentence in
                 let lower = sentence.lowercased()
                 return !sentence.isEmpty && !boilerplate.contains { lower.contains($0) } && !(lower.contains("approve to") && lower.contains("deny"))

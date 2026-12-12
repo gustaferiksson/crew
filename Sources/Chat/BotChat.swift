@@ -160,7 +160,12 @@ nonisolated struct LiveSnapshot: Decodable, Sendable {
     let inflight: Inflight?
     let todoState: TodoState?
     let openRequests: [ServerRequest]?
+    let prompts: [JSONValue]?
     let info: Info?
+
+    var requests: [ServerRequest] {
+        (openRequests ?? []) + (prompts ?? []).compactMap { ServerRequest(prompt: $0, in: sessionID) }
+    }
 
     private enum CodingKeys: String, CodingKey {
         case running, inflight, info
@@ -170,5 +175,6 @@ nonisolated struct LiveSnapshot: Decodable, Sendable {
         case turnStartedAt = "turn_started_at"
         case todoState = "todo_state"
         case openRequests = "open_requests"
+        case prompts
     }
 }

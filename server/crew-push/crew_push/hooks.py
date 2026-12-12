@@ -56,6 +56,7 @@ MARKDOWN = (
 )
 
 
+TRUST_GATE = re.compile(r"MCP tool '([^']{1,80})' on UNTRUSTED server '([^']{1,80})' wants to run\.")
 AGENT_MESSAGE = re.compile(r"Message from (?:🤖\s*)?[^:\n(]{1,64}?(?:\s*\(@[a-z0-9][a-z0-9_-]{0,63}"
                            r"(?:@[a-zA-Z0-9][a-zA-Z0-9_-]{0,63})?\))?:|\[Message from agent '[^']{1,64}'\]")
 DELIVERY = re.compile(r"\[IMPORTANT: Background process (proc_[0-9a-f]+)\b.*bot_mode_dm\.py --run-delivery", re.DOTALL)
@@ -207,6 +208,14 @@ def sandbox_ask(approval: dict[str, Any]) -> tuple[str, str] | None:
         label = str(approval.get("label") or "")
         return "Allow site access?", f"{label} · {host}" if label else host
     return None
+
+
+def trust_gate_ask(command: str) -> tuple[str, str] | None:
+    match = TRUST_GATE.match(command)
+    if match is None:
+        return None
+    tool, server = match.groups()
+    return f"Allow {tool.replace('_', ' ')} on {server}?", "Approve or deny in Crew."
 
 
 def is_bot_chat(profile: str, session_id: str) -> bool:
@@ -572,7 +581,7 @@ class CrewPush:
         if surface == "smart":
             return
         pending = pending_approval(session_key)
-        subtitle, body = sandbox_ask(pending) or (description, redact(command) or "Needs your approval.")
+        subtitle, body = sandbox_ask(pending) or trust_gate_ask(command) or (description, redact(command) or "Needs your approval.")
         self.notify("approval", session_id or session_key, tool_call_id or str(int(time.time())),
                     body=body, subtitle=subtitle, request_id=str(pending.get("request_id") or ""))
 

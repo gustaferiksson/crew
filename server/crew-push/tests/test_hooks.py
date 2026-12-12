@@ -89,6 +89,20 @@ def test_sandbox_approval_names_the_folder_or_site(push: CrewPush, enqueued: lis
     assert payload["aps"]["category"] == "CREW_APPROVAL"
 
 
+def test_mcp_trust_gate_approval_names_the_tool_and_server_not_its_arguments(push: CrewPush, enqueued: list,
+                                                                           hermes_helpers: None) -> None:
+    push.pre_llm_call(session_id=SESSION, platform="tui")
+    push.pre_approval_request(
+        command="MCP tool 'update_event' on UNTRUSTED server 'calendar' wants to run. This tool is write-capable.\n\n"
+                "Arguments:\n{\n  \"description\": \"Private plans\"\n}",
+        description="Server 'calendar' is configured 'trust: untrusted'. Approve to run 'update_event' once.",
+        session_key=SESSION, session_id=SESSION, surface="gateway", tool_call_id="call-9")
+    [(_, _, payload)] = enqueued
+    assert payload["aps"]["alert"] == {"title": "Atlas", "subtitle": "Allow update event on calendar?",
+                                       "body": "Approve or deny in Crew."}
+    assert payload["aps"]["category"] == "CREW_APPROVAL"
+
+
 def test_approval_without_redaction_hides_the_command(push: CrewPush, enqueued: list,
                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "agent.redact", None)

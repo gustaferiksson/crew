@@ -103,6 +103,24 @@ def test_mcp_trust_gate_approval_names_the_tool_and_server_not_its_arguments(pus
     assert payload["aps"]["category"] == "CREW_APPROVAL"
 
 
+@pytest.mark.parametrize(("command", "description", "subtitle", "body"), [
+    ("Tool 'archive_thread' wants to run on 'notes'.\n\nArguments:\n{\"threadId\": \"t1\"}",
+     "Approve to run 'archive_thread' once, or deny. Archives the thread.",
+     "Archives the thread.", "Tool 'archive_thread' wants to run on 'notes'."),
+    ("rm -rf build", "recursive delete", "recursive delete", "rm -rf build"),
+    ("", "", "", "Needs your approval."),
+])
+def test_any_other_approval_never_shows_arguments_or_boilerplate(push: CrewPush, enqueued: list, hermes_helpers: None,
+                                                                 command: str, description: str, subtitle: str,
+                                                                 body: str) -> None:
+    push.pre_llm_call(session_id=SESSION, platform="tui")
+    push.pre_approval_request(command=command, description=description, session_key=SESSION, session_id=SESSION,
+                              surface="gateway")
+    [(_, _, payload)] = enqueued
+    assert payload["aps"]["alert"].get("subtitle", "") == subtitle
+    assert payload["aps"]["alert"]["body"] == body
+
+
 def test_approval_without_redaction_hides_the_command(push: CrewPush, enqueued: list,
                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "agent.redact", None)

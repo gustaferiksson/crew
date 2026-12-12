@@ -4,6 +4,7 @@ struct CappedText: View {
     let text: String
     var font = Font.callout
     var lines = 12
+    var moreLabel = LocalizedStringKey("Show Full Message")
     @Binding var isExpanded: Bool
 
     @State private var shownHeight = 0.0
@@ -24,7 +25,7 @@ struct CappedText: View {
                         .onGeometryChange(for: Double.self, of: { $0.size.height }) { fullHeight = $0 }
                 }
             if isExpanded || fullHeight > shownHeight + 1 {
-                Button(isExpanded ? "Show Less" : "Show Full Message") { isExpanded.toggle() }
+                Button(isExpanded ? "Show Less" : moreLabel) { isExpanded.toggle() }
                     .font(.footnote)
                     .buttonStyle(.plain)
                     .foregroundStyle(.tint)

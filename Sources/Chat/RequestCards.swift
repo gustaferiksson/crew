@@ -21,7 +21,7 @@ nonisolated struct ApprovalRequest: Identifiable, Sendable, Equatable {
     }
 
     func offers(_ choice: ApprovalChoice) -> Bool {
-        if send != nil || SendApproval.target(of: command) != nil { return choice == .once || choice == .deny }
+        if send != nil || SendApproval.gate(of: command) != nil { return choice == .once || choice == .deny }
         if choice == .once || choice == .deny { return true }
         guard choices.contains(choice) else { return false }
         return subject == .command || (choice == .always && subject != .other)
@@ -161,6 +161,7 @@ struct ApprovalCard: View {
     var asksDenyReason = true
     let respond: (ApprovalChoice, String?) -> Void
 
+    @State private var showsFullText = false
     @State private var isDenying = false
     @State private var reason = ""
     @FocusState private var isReasonFocused: Bool
@@ -168,7 +169,7 @@ struct ApprovalCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Label(request.subject.title ?? String(localized: "\(request.requester ?? botName) wants to run a command"), systemImage: symbol)
+            Label(title, systemImage: symbol)
                 .font(.subheadline.weight(.semibold))
                 .symbolRenderingMode(.multicolor)
                 #if os(iOS)
@@ -197,6 +198,19 @@ struct ApprovalCard: View {
         .dynamicTypeSize(...DynamicTypeSize.accessibility3)
     }
 
+    private var content: ApprovalContent {
+        ApprovalContent(command: request.command, description: request.description)
+    }
+
+    private var title: String {
+        let name = request.requester ?? botName
+        if let title = request.subject.title { return title }
+        if let gate = content.gate, let action = content.action {
+            return String(localized: "Allow \(name) to \(action) in \(connectionLooks[gate.server]?.title ?? gate.server.capitalized)?")
+        }
+        return content.code == nil ? String(localized: "\(name) needs your approval") : String(localized: "\(name) wants to run a command")
+    }
+
     private var symbol: String {
         if case .folder = request.subject { return "folder.fill" }
         if case .site = request.subject { return "globe" }
@@ -204,11 +218,16 @@ struct ApprovalCard: View {
     }
 
     private var shownText: String {
-        request.subject.target ?? request.command
+        request.subject.target ?? content.code ?? ""
     }
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if content.isCutShort {
+                Label("Preview cut short by Hermes", systemImage: "exclamationmark.triangle.fill")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.orange)
+            }
             if !shownText.isEmpty {
                 Text(shownText)
                     .font(.footnote.monospaced())
@@ -227,8 +246,8 @@ struct ApprovalCard: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if !request.description.isEmpty {
-                Text(request.description)
+            if let summary = content.summary {
+                Text(summary)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             } else if request.subject == .other {
@@ -236,12 +255,30 @@ struct ApprovalCard: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
+            if !content.rows.isEmpty || content.rawArguments?.isEmpty == false {
+                argumentRows
+            }
             if request.subject.isSandbox {
                 Text(request.offers(.always) ? "Allow lasts until the sandbox is switched off. Always Allow saves a rule for every chat." : "Allow lasts until the sandbox is switched off.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
         }
+    }
+
+    private var argumentRows: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(content.rows, id: \.label) { row in
+                ApprovalArgumentRow(row: row)
+            }
+            if let raw = content.rawArguments, !raw.isEmpty {
+                CappedText(text: raw, font: .footnote.monospaced(), isExpanded: $showsFullText)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 12))
     }
 
     private var denyForm: some View {
@@ -274,38 +311,31 @@ struct ApprovalCard: View {
     }
 
     private var buttons: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                VStack(spacing: 8) {
-                    button(.once)
-                    if request.offers(.session) {
-                        button(.session)
-                    }
-                    if request.offers(.always) {
-                        button(.always)
-                    }
-                    button(.deny)
-                }
-            } else {
-                Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-                    GridRow {
-                        if request.offers(.session) {
-                            button(.session)
-                        }
-                        if request.offers(.always) {
-                            button(.always)
-                        }
-                    }
-                    GridRow {
-                        button(.deny)
-                        button(.once)
-                    }
-                }
-            }
+        ViewThatFits {
+            HStack(spacing: 8) { buttonRow }
+            VStack(spacing: 8) { buttonRow }
         }
         .buttonStyle(.bordered)
         .buttonBorderShape(.capsule)
         .buttonSizing(.flexible)
+    }
+
+    @ViewBuilder
+    private var buttonRow: some View {
+        button(.deny)
+        if request.offers(.session) || request.offers(.always) {
+            Menu {
+                if request.offers(.session) { button(.session) }
+                if request.offers(.always) { button(.always) }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .accessibilityLabel("More Choices")
+            }
+            .menuStyle(.button)
+            .menuIndicator(.hidden)
+            .fixedSize()
+        }
+        button(.once)
     }
 
     @ViewBuilder

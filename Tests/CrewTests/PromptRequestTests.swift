@@ -19,7 +19,7 @@ private func approvalEvent() throws -> GatewayEvent {
     guard case .approval(let approval) = PendingRequest(request) else { throw CocoaError(.coderReadCorrupt) }
     #expect(request.id == approval.requestID && request.sessionID == runtime)
     #expect(approval.subject == .command && approval.command.hasPrefix("MCP tool 'read_wiki_structure' on UNTRUSTED server 'deepwiki'"))
-    #expect(approval.offers(.once) && approval.offers(.deny) && approval.offers(.session) && approval.offers(.always))
+    #expect(approval.offers(.once) && approval.offers(.deny) && !approval.offers(.session) && !approval.offers(.always))
 }
 
 @Test @MainActor func theChatOpensTheCardOnTheRequestEventAndClosesItOnSettled() throws {

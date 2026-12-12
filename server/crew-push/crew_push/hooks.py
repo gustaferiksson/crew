@@ -56,6 +56,7 @@ MARKDOWN = (
 )
 
 
+BOILERPLATE = ("readonlyhint", "untrusted", "'trust:", "may modify external state")
 TRUST_GATE = re.compile(r"MCP tool '([^']{1,80})' on UNTRUSTED server '([^']{1,80})' wants to run\.")
 AGENT_MESSAGE = re.compile(r"Message from (?:🤖\s*)?[^:\n(]{1,64}?(?:\s*\(@[a-z0-9][a-z0-9_-]{0,63}"
                            r"(?:@[a-zA-Z0-9][a-zA-Z0-9_-]{0,63})?\))?:|\[Message from agent '[^']{1,64}'\]")
@@ -210,12 +211,20 @@ def sandbox_ask(approval: dict[str, Any]) -> tuple[str, str] | None:
     return None
 
 
-def trust_gate_ask(command: str) -> tuple[str, str] | None:
+def prose(text: str) -> str:
+    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+    return " ".join(s for s in sentences if s and not any(word in s.lower() for word in BOILERPLATE)
+                    and not ("approve to" in s.lower() and "deny" in s.lower()))
+
+
+def generic_ask(command: str, description: str) -> tuple[str, str]:
     match = TRUST_GATE.match(command)
-    if match is None:
-        return None
-    tool, server = match.groups()
-    return f"Allow {tool.replace('_', ' ')} on {server}?", "Approve or deny in Crew."
+    if match is not None:
+        tool, server = match.groups()
+        return f"Allow {tool.replace('_', ' ')} on {server}?", "Approve or deny in Crew."
+    if "Arguments:" in command:
+        return prose(description), prose(command.split("Arguments:", 1)[0])
+    return prose(description) if description else description, command
 
 
 def is_bot_chat(profile: str, session_id: str) -> bool:
@@ -581,7 +590,8 @@ class CrewPush:
         if surface == "smart":
             return
         pending = pending_approval(session_key)
-        subtitle, body = sandbox_ask(pending) or trust_gate_ask(command) or (description, redact(command) or "Needs your approval.")
+        subtitle, body = sandbox_ask(pending) or generic_ask(command, description)
+        body = redact(body) or "Needs your approval."
         self.notify("approval", session_id or session_key, tool_call_id or str(int(time.time())),
                     body=body, subtitle=subtitle, request_id=str(pending.get("request_id") or ""))
 

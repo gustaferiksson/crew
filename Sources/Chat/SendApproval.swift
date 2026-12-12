@@ -35,10 +35,20 @@ nonisolated struct SendApproval: Equatable, Sendable {
         return Self.titles[tool] ?? "\(tool)"
     }
 
-    static func target(of command: String) -> (tool: String, server: String)? {
+    static func gate(of command: String) -> (tool: String, server: String)? {
         let header = /^MCP tool '([^']+)' on UNTRUSTED server '([^']+)' wants to run\./
-        guard let match = command.firstMatch(of: header), titles[String(match.1)] != nil else { return nil }
+        guard let match = command.firstMatch(of: header) else { return nil }
         return (String(match.1), String(match.2))
+    }
+
+    static func target(of command: String) -> (tool: String, server: String)? {
+        gate(of: command).flatMap { titles[$0.tool] == nil ? nil : $0 }
+    }
+
+    static func arguments(in command: String) -> (fields: [String: JSONValue]?, raw: String?) {
+        guard let range = command.range(of: "Arguments:") else { return (nil, nil) }
+        let raw = command[range.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines)
+        return (try? JSONDecoder().decode([String: JSONValue].self, from: Data(raw.utf8)), raw)
     }
 
     init?(command: String, servers: Set<String>) {
@@ -47,8 +57,7 @@ nonisolated struct SendApproval: Equatable, Sendable {
         self.tool = target.tool
         self.server = target.server
 
-        let raw = command.range(of: "Arguments:").map { command[$0.upperBound...].trimmingCharacters(in: .whitespacesAndNewlines) }
-        let arguments = raw.flatMap { try? JSONDecoder().decode([String: JSONValue].self, from: Data($0.utf8)) }
+        let (arguments, raw) = Self.arguments(in: command)
         let fields = arguments ?? [:]
         self.isCutShort = arguments == nil
         self.rawArguments = arguments == nil ? raw.map(Self.clean) : nil
@@ -89,13 +98,13 @@ nonisolated struct SendApproval: Equatable, Sendable {
             .filter { !$0.isEmpty }
     }
 
-    private static func strings(_ value: JSONValue) -> [String] {
+    static func strings(_ value: JSONValue) -> [String] {
         if case .string(let text) = value { return [text] }
         if case .array(let items) = value { return items.flatMap(strings) }
         return [(try? JSONEncoder().encode(value)).map { String(decoding: $0, as: UTF8.self) } ?? ""]
     }
 
-    private static func clean(_ text: String) -> String {
+    static func clean(_ text: String) -> String {
         let kept = text.unicodeScalars.filter { $0 == "\n" || $0 == "\t" || ![.control, .format].contains($0.properties.generalCategory) }
         return String(String.UnicodeScalarView(kept))
     }

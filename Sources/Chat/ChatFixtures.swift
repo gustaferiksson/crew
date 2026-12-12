@@ -5,7 +5,7 @@ enum ChatFixture {
     case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions, markdownTable
     case composerLine, composerLines, composerRunning, composerRunningText, steer, steerTaken, waiting, busyElsewhere, subagentWorking, teammateWaits, teammateWaitsFailed
     case payment, paymentHolding, paymentApproved, paymentLoading, paymentFailed, paymentUnverified, paymentPunycode, paymentCountdown, paymentNotice, paymentOffer, paymentOfferHistory, paymentReceipts
-    case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut
+    case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut, approvalMcp, approvalOther
 
     var isLive: Bool {
         [.mentions, .composerLine, .composerLines, .composerRunning, .composerRunningText, .steer, .steerTaken].contains(self)
@@ -84,6 +84,12 @@ enum ChatFixture {
         }
         if [.approvalSend, .approvalSendLong, .approvalSendCut].contains(self) {
             return Self.sendApproval(self)
+        }
+        if self == .approvalMcp {
+            return Self.mcpApproval()
+        }
+        if self == .approvalOther {
+            return Self.otherApproval()
         }
         if self == .question {
             return .question(QuestionRequest(id: "srq-9f8e7d6c5b4a", questions: [

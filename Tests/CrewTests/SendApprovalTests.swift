@@ -66,10 +66,10 @@ nonisolated private final class ServersStub: URLProtocol {
 @Test func aToolOutsideTheSendSetKeepsTheOrdinaryCardAndAllItsChoices() throws {
     let recorded = try shown("mcp-untrusted.contract.crew-test.json", servers: ["deepwiki"])
     #expect(recorded.send == nil && recorded.subject == .command)
-    #expect(recorded.offers(.session) && recorded.offers(.always))
+    #expect(recorded.offers(.once) && recorded.offers(.deny) && !recorded.offers(.session) && !recorded.offers(.always))
     let other = ApprovalRequest(id: "x", command: command(tool: "delete_message", #"{"id": "1"}"#), description: "", toolName: nil, choices: [.once, .session, .always, .deny])
     #expect(SendApproval(command: other.command, servers: ["gmail"]) == nil)
-    #expect(other.offers(.session) && other.offers(.always))
+    #expect(!other.offers(.session) && !other.offers(.always))
 }
 
 @Test func argumentsCutByHermesAreMarkedAndShownAsText() throws {

@@ -89,6 +89,38 @@ def test_sandbox_approval_names_the_folder_or_site(push: CrewPush, enqueued: lis
     assert payload["aps"]["category"] == "CREW_APPROVAL"
 
 
+def test_mcp_trust_gate_approval_names_the_tool_and_server_not_its_arguments(push: CrewPush, enqueued: list,
+                                                                           hermes_helpers: None) -> None:
+    push.pre_llm_call(session_id=SESSION, platform="tui")
+    push.pre_approval_request(
+        command="MCP tool 'update_event' on UNTRUSTED server 'calendar' wants to run. This tool is write-capable.\n\n"
+                "Arguments:\n{\n  \"description\": \"Private plans\"\n}",
+        description="Server 'calendar' is configured 'trust: untrusted'. Approve to run 'update_event' once.",
+        session_key=SESSION, session_id=SESSION, surface="gateway", tool_call_id="call-9")
+    [(_, _, payload)] = enqueued
+    assert payload["aps"]["alert"] == {"title": "Atlas", "subtitle": "Allow update event on calendar?",
+                                       "body": "Approve or deny in Crew."}
+    assert payload["aps"]["category"] == "CREW_APPROVAL"
+
+
+@pytest.mark.parametrize(("command", "description", "subtitle", "body"), [
+    ("Tool 'archive_thread' wants to run on 'notes'.\n\nArguments:\n{\"threadId\": \"t1\"}",
+     "Approve to run 'archive_thread' once, or deny. Archives the thread.",
+     "Archives the thread.", "Tool 'archive_thread' wants to run on 'notes'."),
+    ("rm -rf build", "recursive delete", "recursive delete", "rm -rf build"),
+    ("", "", "", "Needs your approval."),
+])
+def test_any_other_approval_never_shows_arguments_or_boilerplate(push: CrewPush, enqueued: list, hermes_helpers: None,
+                                                                 command: str, description: str, subtitle: str,
+                                                                 body: str) -> None:
+    push.pre_llm_call(session_id=SESSION, platform="tui")
+    push.pre_approval_request(command=command, description=description, session_key=SESSION, session_id=SESSION,
+                              surface="gateway")
+    [(_, _, payload)] = enqueued
+    assert payload["aps"]["alert"].get("subtitle", "") == subtitle
+    assert payload["aps"]["alert"]["body"] == body
+
+
 def test_approval_without_redaction_hides_the_command(push: CrewPush, enqueued: list,
                                                       monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "agent.redact", None)

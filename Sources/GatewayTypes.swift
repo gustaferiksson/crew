@@ -99,12 +99,32 @@ nonisolated struct ServerRequest: Decodable, Sendable, Identifiable {
         case sessionID = "session_id"
     }
 
+    init(id: String, method: String, sessionID: RuntimeSessionID?, params: JSONValue) {
+        self.id = id
+        self.method = method
+        self.sessionID = sessionID
+        self.params = params
+    }
+
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
         method = try container.decode(String.self, forKey: .method)
         params = try container.decodeIfPresent(JSONValue.self, forKey: .params) ?? .object([:])
         sessionID = try? container.nestedContainer(keyedBy: ParamKeys.self, forKey: .params).decodeIfPresent(RuntimeSessionID.self, forKey: .sessionID)
+    }
+}
+
+nonisolated extension ServerRequest {
+    /// Hermes 1.0.0 announces approvals and single questions as `approval.request`/`clarify.request` events and in `session.resume`'s `prompts`, answered by `approval.respond`/`clarify.respond` on the prompt id.
+    init?(prompt: JSONValue?, in session: RuntimeSessionID) {
+        guard case .object(var fields) = prompt, case .string(let id) = fields["prompt_id"], case .string(let kind) = fields["kind"], kind == "approval" || kind == "clarify" else { return nil }
+        fields["session_id"] = .string(session.rawValue)
+        fields["request_id"] = .string(id)
+        if kind == "clarify" {
+            fields["questions"] = .array([.object(["qid": .string(id), "question": fields["question"] ?? .string(""), "choices": fields["choices"] ?? .null, "multi_select": fields["multi_select"] ?? .null])])
+        }
+        self.init(id: id, method: kind, sessionID: session, params: .object(fields))
     }
 }
 

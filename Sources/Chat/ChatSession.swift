@@ -299,12 +299,13 @@ final class ChatSession: AttachmentSource {
     }
 
     func respond(to id: ApprovalRequest.ID, with choice: ApprovalChoice, reason: String? = nil) {
+        let approve: (Gateway, RuntimeSessionID, String) async throws -> Void = { _ = try await $0.respondToApproval(id, with: choice.rawValue, in: $1, profile: $2) }
         guard let request = openRequests.first(where: { $0.id == id }), case .approval(let approval) = PendingRequest(request), approval.isPayment else {
-            return reply(to: id, with: ApprovalAnswer(choice, reason: reason))
+            return answer(id, srq: ApprovalAnswer(choice, reason: reason), prompt: approve)
         }
         guard choice == .deny || choice == .once else { return }
         guard let runtime, let requestID = approval.requestID else {
-            return choice == .deny ? reply(to: id, with: ["choice": choice.rawValue]) : ()
+            return choice == .deny ? answer(id, srq: ["choice": choice.rawValue], prompt: approve) : ()
         }
         if choice == .deny {
             openRequests.removeAll { $0.id == id }
@@ -374,15 +375,19 @@ final class ChatSession: AttachmentSource {
     }
 
     func answer(_ id: QuestionRequest.ID, with answers: [String: String]) {
-        reply(to: id, with: answers.isEmpty ? [:] : ["answers": answers])
+        answer(id, srq: answers.isEmpty ? [:] : ["answers": answers]) { try await $0.respondToClarify(id, with: answers.values.first ?? "", in: $1, profile: $2) }
     }
 
-    private func reply(to id: String, with result: some Encodable & Sendable) {
+    private func answer(_ id: String, srq result: some Encodable & Sendable, prompt send: @escaping (Gateway, RuntimeSessionID, String) async throws -> Void) {
         guard let request = openRequests.first(where: { $0.id == id }) else { return }
         openRequests.removeAll { $0.id == id }
         Task {
             do {
-                try await gateway.reply(to: request, with: result)
+                if id.hasPrefix("srq-") {
+                    try await gateway.reply(to: request, with: result)
+                } else if let runtime {
+                    try await send(gateway, runtime, profile)
+                }
             } catch {
                 failure = error.localizedDescription
             }
@@ -538,7 +543,7 @@ final class ChatSession: AttachmentSource {
             guard let replay, !replay.truncated, !replay.events.contains(where: { $0.type == "message.start" }) else { return try await load(snapshot) }
             for event in replay.events { apply(event) }
             if isRunning, snapshot.running != true { return try await load(snapshot) }
-            for request in replay.openRequests { await receive(request) }
+            for request in snapshot.requests + replay.openRequests { await receive(request) }
         } catch {
             failure = error.localizedDescription
         }
@@ -589,7 +594,7 @@ final class ChatSession: AttachmentSource {
         self.transcript.adoptIDs(from: previous)
         if !isRunning, let next = self.transcript.dequeue() { submit(next) }
         appliedSeq = max(appliedSeq, replay.latestSeq)
-        let incoming = (snapshot.openRequests ?? []) + replay.openRequests
+        let incoming = snapshot.requests + replay.openRequests
         openRequests.removeAll { request in request.sessionID != snapshot.sessionID || !incoming.contains { $0.id == request.id } }
         for request in incoming { await receive(request) }
         await checkAwaitedPayment()
@@ -635,11 +640,16 @@ final class ChatSession: AttachmentSource {
     }
 
     func receive(_ request: ServerRequest) async {
-        guard let runtime, request.sessionID == runtime, !openRequests.contains(where: { $0.id == request.id }) else { return }
         guard PendingRequest(request) != nil else {
+            guard let runtime, request.sessionID == runtime, !openRequests.contains(where: { $0.id == request.id }) else { return }
             try? await gateway.decline(request, code: 4404, message: "Crew can't show this request.")
             return
         }
+        open(request)
+    }
+
+    private func open(_ request: ServerRequest) {
+        guard let runtime, request.sessionID == runtime, !openRequests.contains(where: { $0.id == request.id }) else { return }
         openRequests.append(request)
         if PendingRequest(request)?.isPayment == true { lookUp(request) }
         guard case .approval(let approval) = PendingRequest(request), let target = SendApproval.target(of: approval.command), !mcpServers.contains(target.server) else { return }
@@ -756,6 +766,15 @@ final class ChatSession: AttachmentSource {
             guard isRunning else { return }
             return transcript.apply(.messageComplete(text: "", status: .error, error: payload.message))
         }
+        if type == "approval.request" || type == "clarify.request" {
+            guard let runtime, let request = ServerRequest(prompt: event.payload, in: runtime) else { return }
+            return open(request)
+        }
+        if type == "approval.settled" || type == "clarify.settled" {
+            guard case .object(let fields) = event.payload, case .string(let id) = fields["prompt_id"] else { return }
+            openRequests.removeAll { $0.id == id }
+            return
+        }
         if type == "request.cancel" {
             openRequests.removeAll { $0.id == payload.id }
             return
@@ -815,7 +834,7 @@ nonisolated struct ApprovalParams: Decodable, Sendable {
             return .folder(path: path, readWrite: access.map { $0 == "read_write" })
         }
         if kind == "network", !host.isEmpty { return .site(name: label.isEmpty ? host : label, host: label.isEmpty ? nil : host) }
-        if (kind == nil || kind == "command"), !command.isEmpty { return .command }
+        if (kind == nil || kind == "command" || kind == "approval"), !command.isEmpty { return .command }
         return .other
     }
 }
@@ -857,6 +876,12 @@ nonisolated private struct ApprovalRespondParams: Encodable, Sendable {
 }
 
 extension Gateway {
+    func respondToClarify(_ promptID: String, with answer: String, in session: RuntimeSessionID, profile: String) async throws {
+        let fences = try await fences(of: session, profile: profile)
+        let params: [String: JSONValue] = ["session_id": .string(session.rawValue), "profile": .string(profile), "prompt_id": .string(promptID), "answer": .string(answer), "execution_generation": .number(Double(fences.executionGeneration))]
+        _ = try await call("clarify.respond", params, as: JSONValue.self)
+    }
+
     func respondToApproval(_ requestID: String, with choice: String, in session: RuntimeSessionID, profile: String) async throws -> ApprovalRespondReply {
         let fences = try await fences(of: session, profile: profile)
         return try await call("approval.respond", ApprovalRespondParams(sessionID: session, profile: profile, choice: choice, promptID: requestID, executionGeneration: fences.executionGeneration), as: ApprovalRespondReply.self)

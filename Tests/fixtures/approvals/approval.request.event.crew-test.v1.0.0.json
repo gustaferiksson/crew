@@ -1,0 +1,19 @@
+{
+  "type": "approval.request",
+  "session_id": "rt-7f3a91c2",
+  "seq": 90,
+  "payload": {
+    "choices": [
+      "once",
+      "deny",
+      "session",
+      "always"
+    ],
+    "command": "MCP tool 'read_wiki_structure' on UNTRUSTED server 'deepwiki' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n{\n  \"repoName\": \"NousResearch/hermes-agent\"\n}",
+    "description": "Server 'deepwiki' is configured 'trust: untrusted'. Approve to run 'read_wiki_structure' once, for this session, or always, or deny to block it.",
+    "execution_generation": 16,
+    "kind": "approval",
+    "prompt_id": "180c07030cf34fd8931e130db2587b9a",
+    "timeout_s": 300
+  }
+}

@@ -178,6 +178,43 @@ extension ChatFixture {
         ]
     }
 
+    static func a2uiTableStreamingTurns(_ now: Date) -> [Turn] {
+        let partial = """
+            Här är presentkorten, sorterade efter utgångsdatum.
+
+            ```a2ui
+            [
+              {"version":"v0.9","createSurface":{"surfaceId":"presentkort","catalogId":"https://crew.gustaf.dev/catalogs/crew/v1.json"}},
+              {"version":"v0.9","updateComponents":{"surfaceId":"presentkort","components":[
+                {"id":"root","component":"Column","children":["header","table"]},
+                {"id":"header","component":"Header","title":"Presentkort","subtitle":"5 kort","symbol":"giftcard","tone":"warning"},
+                {"id":"table","component":"Table","columns":["Presentkort","Märkt belopp","Utgångsdatum"],"rows":[["Åhléns, rosa","400 kr","14 december 2026"],["Filmstaden, röd text","400 kr","7 januari 2027"],["Filmstaden, blå text","400 kr","Troligen 13 oktober 2027, om inköpsåret är 2025"],["Åhléns, rött","300
+            """
+        return [
+            Turn(id: "ts1", prompt: Prompt(text: "Vilka presentkort går ut snart?", sentAt: now.addingTimeInterval(-9)), reply: partial, status: .streaming, startedAt: now.addingTimeInterval(-9)),
+        ]
+    }
+
+    static func markdownTableWideTurns(_ now: Date) -> [Turn] {
+        let reply = """
+            **Det rosa Åhléns-kortet på 400 kr går ut imorgon, 14 december.**
+
+            | Presentkort | Märkt belopp | Utgångsdatum |
+            |---|---:|---|
+            | Åhléns, rosa | 400 kr | 🔴 14 december 2026 |
+            | Filmstaden, röd text | 400 kr | 🟠 7 januari 2027 |
+            | Filmstaden, blå text | 400 kr | Troligen 13 oktober 2027, om inköpsåret är 2025 |
+            | Åhléns, rött | 300 kr | Okänt, två år från köp |
+            | Rituals | 200 kr | 🟢 Ingen tidsgräns |
+
+            Jag har kontrollerat villkoren, men inte kunnat verifiera individuella saldon och utgångsdatum hos utfärdarna.
+            """
+        let start = now.addingTimeInterval(-60)
+        return [
+            Turn(id: "mw1", prompt: Prompt(text: "Vilka presentkort går ut snart?", sentAt: start), reply: reply, status: .complete, startedAt: start, finishedAt: start.addingTimeInterval(6)),
+        ]
+    }
+
     private static let carouselStatesBlock = #"""
         [
           {"version":"v0.9","createSurface":{"surfaceId":"carousel-states","catalogId":"https://crew.gustaf.dev/catalogs/crew/v1.json"}},

@@ -65,9 +65,20 @@ struct SurfaceBlock: View {
     }
 
     @ViewBuilder private var streaming: some View {
+        let table = partialTable(in: source)
         if let preview, preview.isInline {
-            Surface(viewModel: preview, catalogs: crewCatalogs)
-                .environment(\.cardModel, preview)
+            VStack(alignment: .leading, spacing: 12) {
+                Surface(viewModel: preview, catalogs: crewCatalogs)
+                    .environment(\.cardModel, preview)
+                if let table {
+                    CrewTable(table)
+                }
+            }
+            .transaction { $0.animation = nil }
+            .disabled(true)
+            .frame(maxWidth: 560, alignment: .leading)
+        } else if let table {
+            CrewTable(table)
                 .transaction { $0.animation = nil }
                 .disabled(true)
                 .frame(maxWidth: 560, alignment: .leading)

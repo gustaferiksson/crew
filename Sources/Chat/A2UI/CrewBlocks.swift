@@ -127,72 +127,96 @@ struct CrewBadge: View {
     }
 }
 
+enum TableSizing {
+    case natural
+    case fitted
+}
+
+struct TablePending {
+    var header = false
+    var rows = 0
+}
+
 struct CrewTable: View {
     let columns: [AttributedString]
     let rows: [[AttributedString]]
-    let cellWidthFraction: CGFloat?
+    let sizing: TableSizing
+    let pending: TablePending
 
+    @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
     @State private var natural: CGFloat = 0
     @State private var isScrolling = false
 
-    init(columns: [AttributedString], rows: [[AttributedString]], cellWidthFraction: CGFloat? = nil) {
+    init(columns: [AttributedString], rows: [[AttributedString]], sizing: TableSizing = .natural, pending: TablePending = TablePending()) {
         self.columns = columns
         self.rows = rows
-        self.cellWidthFraction = cellWidthFraction
+        self.sizing = sizing
+        self.pending = pending
     }
 
     init(_ table: MarkdownTable) {
-        self.init(columns: table.rows.first ?? [], rows: Array(table.rows.dropFirst()), cellWidthFraction: 0.45)
+        self.init(columns: table.rows.first ?? [], rows: Array(table.rows.dropFirst()), sizing: .fitted)
+    }
+
+    init(_ partial: PartialTable) {
+        self.init(
+            columns: (partial.columns ?? Array(repeating: "Column", count: 3)).map { AttributedString($0) },
+            rows: partial.rows.map { $0.map { AttributedString($0) } },
+            sizing: Self.cardSizing,
+            pending: TablePending(header: partial.columns == nil, rows: partial.rows.isEmpty ? 2 : 1)
+        )
     }
 
     init(node: Node) {
         self.init(
             columns: (node.array(for: "columns") ?? []).map { AttributedString($0 as? String ?? "") },
-            rows: (node.array(for: "rows") ?? []).map { (($0 as? ResolvedArray)?.elements ?? []).map { AttributedString($0 as? String ?? "") } }
+            rows: (node.array(for: "rows") ?? []).map { (($0 as? ResolvedArray)?.elements ?? []).map { AttributedString($0 as? String ?? "") } },
+            sizing: Self.cardSizing
         )
     }
+
+    #if os(macOS)
+    private static let cardSizing = TableSizing.natural
+    #else
+    private static let cardSizing = TableSizing.fitted
+    #endif
 
     var body: some View {
         let numeric = columns.indices.map { column in
             rows.allSatisfy { row in column >= row.count || row[column].characters.first.map { $0.isNumber || "-+−$€£¥".contains($0) } ?? true }
         }
-        let cap = cellWidthFraction.map { width > 0 ? min(240, width * $0) : 240 } ?? 240
-        let grid = Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 12) {
-            GridRow {
-                ForEach(columns.indices, id: \.self) { index in
-                    if index > 0 {
-                        Color.clear.frame(minWidth: 12, maxWidth: .infinity, maxHeight: 0)
-                    }
-                    Text(columns[index])
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .fixedSize()
-                        .gridColumnAlignment(numeric[index] ? .trailing : .leading)
-                }
-            }
-            ForEach(rows.indices, id: \.self) { row in
-                Divider()
-                GridRow(alignment: .top) {
-                    ForEach(rows[row].indices, id: \.self) { column in
-                        if column > 0 {
-                            Color.clear.frame(minWidth: 12, maxWidth: .infinity, maxHeight: 0)
-                        }
-                        WidthCap(cap: cap) {
-                            Text(rows[row][column])
-                                .font(.subheadline)
-                                .monospacedDigit()
-                                .contentTransition(.numericText())
-                                .fontWeight(column == 0 ? .medium : .regular)
-                        }
-                    }
-                }
-            }
-        }
+        let rowCount = rows.count + pending.rows
         ScrollView(.horizontal) {
-            grid
-                .onGeometryChange(for: CGFloat.self, of: \.size.width) { natural = $0 }
-                .frame(minWidth: width, alignment: .leading)
+            TableLayout(
+                columnCount: columns.count,
+                cap: sizing == .fitted ? 360 : 240,
+                availableWidth: sizing == .fitted && width > 0 ? width : nil,
+                trailingColumns: numeric,
+                hairline: 1 / displayScale
+            ) {
+                ForEach(columns.indices, id: \.self) { column in
+                    Text(columns[column])
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .redacted(reason: pending.header ? .placeholder : [])
+                }
+                ForEach(0..<rowCount, id: \.self) { row in
+                    ForEach(columns.indices, id: \.self) { column in
+                        let isPending = row >= rows.count
+                        Text(isPending ? AttributedString("Placeholder") : rows[row].indices.contains(column) ? rows[row][column] : AttributedString())
+                            .font(.subheadline)
+                            .monospacedDigit()
+                            .contentTransition(.numericText())
+                            .fontWeight(column == 0 ? .medium : .regular)
+                            .redacted(reason: isPending ? .placeholder : [])
+                    }
+                }
+                ForEach(0..<rowCount, id: \.self) { _ in
+                    Rectangle().fill(.separator)
+                }
+            }
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { natural = $0 }
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize, axes: .horizontal)

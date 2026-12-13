@@ -71,6 +71,7 @@ enum Snapshot: String {
     case chatA2UIProducts = "chat-a2ui-products"
     case chatA2UIUpdates = "chat-a2ui-updates"
     case chatA2UIStreaming = "chat-a2ui-streaming"
+    case chatA2UITableStreaming = "chat-a2ui-table-streaming"
     case chatA2UIServings = "chat-a2ui-servings"
     case chatA2UIServingsScaled = "chat-a2ui-servings-scaled"
     case chatA2UISaved = "chat-a2ui-saved"
@@ -78,6 +79,7 @@ enum Snapshot: String {
     case chatA2UIShopping = "chat-a2ui-shopping"
     case chatReactions = "chat-reactions"
     case chatMarkdownTable = "chat-markdown-table"
+    case chatMarkdownTableWide = "chat-markdown-table-wide"
     case layout
     case readme
     case layoutInspector = "layout-inspector"

@@ -18,6 +18,7 @@ A recipe card took about 29 s from send to visible, 22 s of it "Preparing cardâ€
 ## Surfaces and directions
 
 - **Bot Chat and rooms, iPhone (`MarkdownText`) and Mac (`ReplyText`), light and dark:** both route the open fence to `SurfaceBlock`; same glass card.
+- **Tables:** a table component only exists once its object closes, so `partialTable(in:)` (`PartialTable.swift`) reads the open `Table` straight from the raw block: the header once `columns` closes, every complete row, and one or two placeholder rows (`CrewTable` `pending`), drawn under whatever the inline preview already shows. It is the same `CrewTable` the finished visual uses, so the table grows row by row and the finished one replaces it without a jump. A table inside a Card keeps the compact row. Chart, Map and Carousel visuals still pop in when their component closes.
 - **Pinned bar, bot list preview, push, inspector:** unchanged. A streaming card never pins; it pins when the turn finishes (pinned-card spec).
 - **Refinement of a live card (same id):** the preview is separate, so the live card stays where it is until the reply finishes, then moves down with the "updated below" line (card-updates spec). For a moment both are visible; accepted, it is the same moment Messages shows a reply arriving under the message it edits.
 - **Update-only blocks:** no `createSurface`, so no preview; the placeholder row until the turn finishes, then the update line (a one-line jump, accepted: update-only blocks are short).

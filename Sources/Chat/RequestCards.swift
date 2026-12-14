@@ -228,6 +228,10 @@ struct ApprovalCard: View {
                     .font(.footnote.weight(.semibold))
                     .foregroundStyle(.orange)
             }
+            if let headline = content.headline {
+                Text(headline)
+                    .font(.title3.weight(.semibold))
+            }
             if !shownText.isEmpty {
                 Text(shownText)
                     .font(.footnote.monospaced())
@@ -255,7 +259,7 @@ struct ApprovalCard: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            if !content.rows.isEmpty || content.rawArguments?.isEmpty == false {
+            if !content.rows.isEmpty || !content.details.isEmpty || content.rawArguments?.isEmpty == false {
                 argumentRows
             }
             if request.subject.isSandbox {
@@ -270,6 +274,17 @@ struct ApprovalCard: View {
         VStack(alignment: .leading, spacing: 10) {
             ForEach(content.rows, id: \.label) { row in
                 ApprovalArgumentRow(row: row)
+            }
+            if !content.details.isEmpty {
+                DisclosureGroup("Details") {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(content.details, id: \.label) { row in
+                            ApprovalArgumentRow(row: row)
+                        }
+                    }
+                    .padding(.top, 10)
+                }
+                .font(.footnote)
             }
             if let raw = content.rawArguments, !raw.isEmpty {
                 CappedText(text: raw, font: .footnote.monospaced(), isExpanded: $showsFullText)

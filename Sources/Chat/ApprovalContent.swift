@@ -23,7 +23,9 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
     let gate: Gate?
     let code: String?
     let summary: String?
+    let headline: String?
     let rows: [Row]
+    let details: [Row]
     let isCutShort: Bool
     let rawArguments: String?
 
@@ -31,7 +33,7 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
         gate.map { Self.words($0.tool).lowercased() }
     }
 
-    init(command: String, description: String) {
+    init(command: String, description: String, locale: Locale = .current) {
         let (fields, raw) = SendApproval.arguments(in: command)
         let head = command.range(of: "Arguments:").map { String(command[..<$0.lowerBound]) } ?? command
         let headSentences = Self.sentences(head)
@@ -47,11 +49,61 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
         self.code = gate == nil && raw == nil && !prose.isEmpty ? head.trimmingCharacters(in: .whitespacesAndNewlines) : nil
         let summary = [code == nil ? prose : "", Self.prose(description)].filter { !$0.isEmpty }.joined(separator: " ")
         self.summary = summary.isEmpty ? nil : summary
-        self.rows = (fields ?? [:]).sorted { Self.rank($0.key, $0.value) == Self.rank($1.key, $1.value) ? $0.key < $1.key : Self.rank($0.key, $0.value) < Self.rank($1.key, $1.value) }.compactMap { key, value in
-            let text = Self.text(value)
-            let label = Self.words(key)
-            return text.isEmpty ? nil : Row(label: label.prefix(1).uppercased() + label.dropFirst(), value: text)
+
+        let entries = (fields ?? [:]).map { Entry(key: $0.key, name: Self.words($0.key).lowercased(), value: $0.value) }
+        let headlineEntry = Self.headlineNames
+            .flatMap { name in entries.filter { $0.name == name || $0.name.hasSuffix(" " + name) }.sorted { ($0.name.count, $0.key) < ($1.name.count, $1.key) } }
+            .first { entry in
+                guard case .string = entry.value else { return false }
+                return !Self.text(entry.value).isEmpty
+            }
+        let startEntry = entries.first { Self.isBound($0.name, "start") && Self.date($0.value) != nil }
+        let endEntry = startEntry == nil ? nil : entries.first { Self.isBound($0.name, "end") && Self.date($0.value) != nil }
+        let allDayEntry = startEntry == nil ? nil : entries.first { entry in
+            guard case .bool = entry.value else { return false }
+            return entry.name.contains("all day") || entry.name == "allday"
         }
+        var allDayFlag = false
+        if case .bool(let flag) = allDayEntry?.value { allDayFlag = flag }
+        let consumed = Set([headlineEntry, startEntry, endEntry, allDayEntry].compactMap { $0?.key })
+        let whenText = startEntry.flatMap { Self.date($0.value) }.flatMap {
+            Self.when(start: $0, end: endEntry.flatMap { Self.date($0.value) }, allDay: allDayFlag, locale: locale)
+        }
+
+        let ranked = entries.filter { !consumed.contains($0.key) }.sorted {
+            Self.rank($0.key, $0.value) == Self.rank($1.key, $1.value) ? $0.key < $1.key : Self.rank($0.key, $0.value) < Self.rank($1.key, $1.value)
+        }
+        let all = ranked.compactMap { entry -> Shown? in
+            let text = Self.text(entry.value, key: entry.name)
+            guard !text.isEmpty else { return nil }
+            let label = Self.words(entry.key)
+            let isPrimary = Self.primaryNames.contains { entry.name == $0 || entry.name.hasSuffix(" " + $0) }
+            return Shown(row: Row(label: label.prefix(1).uppercased() + label.dropFirst(), value: text), isPrimary: isPrimary)
+        }
+        let whenRow = whenText.map { Row(label: String(localized: "When"), value: $0) }
+        let hasPrimary = headlineEntry != nil || whenRow != nil || all.contains { $0.isPrimary }
+
+        self.headline = headlineEntry.map { Self.text($0.value) }
+        self.rows = (whenRow.map { [$0] } ?? []) + all.filter { $0.isPrimary || !hasPrimary }.map { $0.row }
+        self.details = hasPrimary ? all.filter { !$0.isPrimary }.map { $0.row } : []
+    }
+
+    private struct Shown {
+        let row: Row
+        let isPrimary: Bool
+    }
+
+    private struct Entry {
+        let key: String
+        let name: String
+        let value: JSONValue
+    }
+
+    private static let headlineNames = ["summary", "title", "subject", "name"]
+    private static let primaryNames = ["to", "cc", "bcc", "recipient", "recipients", "attendees", "from", "date", "when", "due", "location", "where", "venue", "address", "description", "notes", "body", "message", "text", "content", "start", "end"]
+
+    private static func isBound(_ name: String, _ bound: String) -> Bool {
+        name == bound || name.hasPrefix(bound + " ") || name.hasSuffix(" " + bound)
     }
 
     private static let leading = ["summary", "title", "subject", "name", "to", "cc", "recipient", "recipients", "start", "end", "date", "when", "due", "location"]
@@ -90,17 +142,18 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
             .joined(separator: " ")
     }
 
-    private static func text(_ value: JSONValue) -> String {
+    private static func text(_ value: JSONValue, key: String = "") -> String {
         switch value {
         case .null: return ""
         case .bool(let flag): return flag ? "Yes" : "No"
         case .number(let number): return number == number.rounded() ? String(Int(number)) : String(number)
         case .string(let string):
             let clean = SendApproval.clean(string).trimmingCharacters(in: .whitespacesAndNewlines)
-            return (try? Date(clean, strategy: .iso8601))?.formatted(date: .abbreviated, time: .shortened) ?? clean
-        case .array(let items): return items.map(text).filter { !$0.isEmpty }.joined(separator: ", ")
+            if let parsed = date(clean) { return parsed.hasTime ? parsed.date.formatted(date: .abbreviated, time: .shortened) : parsed.date.formatted(date: .abbreviated, time: .omitted) }
+            return enumText(clean, key: key) ?? clean
+        case .array(let items): return items.map { text($0) }.filter { !$0.isEmpty }.joined(separator: ", ")
         case .object(let fields):
-            return fields.sorted { $0.key < $1.key }.map { "\(words($0.key).capitalized): \(text($0.value))" }.joined(separator: "\n")
+            return fields.sorted { $0.key < $1.key }.map { "\(words($0.key).capitalized): \(text($0.value, key: words($0.key).lowercased()))" }.joined(separator: "\n")
         }
     }
 }

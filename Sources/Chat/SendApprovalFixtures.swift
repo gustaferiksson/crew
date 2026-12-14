@@ -2,11 +2,11 @@ import Foundation
 
 extension ChatFixture {
     static func otherApproval() -> PendingRequest {
-        let command = "Tool 'archive_thread' wants to run on 'notes'.\n\nArguments:\n" + #"""
-        {"threadId": "thr_41c9", "labels": ["Trips", "2026"], "options": {"notify": true, "retentionDays": 30}, "archivedAt": "2026-12-12T09:30:00Z"}
+        let command = "MCP tool 'create_event' on UNTRUSTED server 'calendar' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n" + #"""
+        {"summary": "Check in with the guesthouse: free cancellation until 20 May, 6 pm", "all_day": true, "availability": "AVAILABILITY_FREE", "end_time": "2027-05-14T00:00:00", "notification_level": "NONE", "start_time": "2027-05-13T00:00:00", "use_default_reminders": true, "description": "Free cancellation ends on 20 May at 18:00. Confirm the booking by then, or cancel it so the deposit is refunded. Ask about the parking spaces for two cars while you are on the phone.", "calendar_id": "family-0a1b2c3d4e@group.calendar.example.com"}
         """#
         return .approval(ApprovalRequest(
-            id: "prompt-7c1d2e3f4a50", command: command, description: "Approve to run 'archive_thread' once, for this session, or always, or deny to block it. Archives the thread and hides it from search.",
+            id: "prompt-7c1d2e3f4a50", command: command, description: "Server 'calendar' is configured 'trust: untrusted'. Approve to run 'create_event' once, for this session, or always, or deny to block it.",
             toolName: nil, choices: [.once, .session, .always, .deny]
         ))
     }

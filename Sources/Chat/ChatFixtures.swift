@@ -5,7 +5,7 @@ enum ChatFixture {
     case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiTableStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions, markdownTable, markdownTableWide
     case composerLine, composerLines, composerRunning, composerRunningText, steer, steerTaken, waiting, busyElsewhere, subagentWorking, teammateWaits, teammateWaitsFailed
     case payment, paymentHolding, paymentApproved, paymentLoading, paymentFailed, paymentUnverified, paymentPunycode, paymentCountdown, paymentNotice, paymentOffer, paymentOfferHistory, paymentReceipts
-    case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut, approvalMcp, approvalOther
+    case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut, approvalMcp, approvalOther, approvalUpdate, approvalUpdateDetails
 
     var isLive: Bool {
         [.mentions, .composerLine, .composerLines, .composerRunning, .composerRunningText, .steer, .steerTaken].contains(self)
@@ -45,6 +45,7 @@ enum ChatFixture {
         if self == .composerRunningText { return ChatPresentation(draft: "Use the staging context, not prod") }
         if self == .agentMessage { return ChatPresentation(expandedTurns: ["m1", "m2"], expandedWork: ["m1-w0"]) }
         if self == .deliveryFailure { return ChatPresentation(expandedTurns: ["t7"], expandedWork: ["t7-w0"]) }
+        if self == .approvalUpdateDetails { return ChatPresentation(showsApprovalDetails: true) }
         if self == .paymentHolding { return ChatPresentation(holdProgress: 0.55) }
         if self == .questionsSnacks { return ChatPresentation(questionProgress: QuestionProgress(step: 1, picks: ["q0": [0], "q1": [0, 2]])) }
         if self == .questionLong { return ChatPresentation(questionProgress: QuestionProgress(picks: ["repeat": [0]])) }
@@ -90,6 +91,9 @@ enum ChatFixture {
         }
         if self == .approvalOther {
             return Self.otherApproval()
+        }
+        if self == .approvalUpdate || self == .approvalUpdateDetails {
+            return Self.updateApproval()
         }
         if self == .question {
             return .question(QuestionRequest(id: "srq-9f8e7d6c5b4a", questions: [

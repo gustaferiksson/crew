@@ -8,8 +8,11 @@ private let gateDescription = "Server 'calendar' is configured 'trust: untrusted
     let content = ApprovalContent(command: gateCommand, description: gateDescription)
     #expect(content.gate == .init(tool: "update_event", server: "calendar") && content.action == "update event")
     #expect(content.summary == nil && content.code == nil)
-    #expect(content.headline == "Dinner")
-    #expect(content.rows == [.init(label: "Attendees", value: "a@example.com, b@example.com")])
+    #expect(content.headline == nil && content.isChange)
+    #expect(content.rows == [
+        .init(label: "Summary", value: "Dinner"),
+        .init(label: "Attendees", value: "a@example.com, b@example.com"),
+    ])
     #expect(content.details == [
         .init(label: "Options", value: "Notify: Yes\nRetention Days: 30"),
         .init(label: "Calendar ID", value: "cal@example.com"),
@@ -49,8 +52,8 @@ private let gateDescription = "Server 'calendar' is configured 'trust: untrusted
 
 private let gb = Locale(identifier: "en_GB")
 
-private func approval(_ arguments: String) -> ApprovalContent {
-    ApprovalContent(command: "MCP tool 'create_event' on UNTRUSTED server 'calendar' wants to run.\n\nArguments:\n" + arguments, description: "", locale: gb)
+private func approval(_ arguments: String, tool: String = "create_event") -> ApprovalContent {
+    ApprovalContent(command: "MCP tool '\(tool)' on UNTRUSTED server 'calendar' wants to run.\n\nArguments:\n" + arguments, description: "", locale: gb)
 }
 
 @Test func anAllDayEventReadsAsHeadlineAndOneDateWithItsEnumsAndIdsInDetails() {
@@ -82,4 +85,16 @@ private func approval(_ arguments: String) -> ApprovalContent {
     #expect(content.headline == nil)
     #expect(content.rows.map(\.label) == ["Location", "Description"])
     #expect(content.details.map(\.label) == ["Notification level", "Calendar ID", "Event ID"])
+}
+
+@Test func anUpdateWithOnlyASummaryShowsItAsAChangeNotAHeadline() {
+    let content = approval(#"{"summary": "Stäm av Tre Små Rum: fri avbokning till 20 maj kl. 18.00", "calendar_id": "cal_1@group.example.com", "event_id": "evt_1"}"#, tool: "update_event")
+    #expect(content.headline == nil && content.isChange)
+    #expect(content.rows == [.init(label: "Summary", value: "Stäm av Tre Små Rum: fri avbokning till 20 maj kl. 18.00")])
+    #expect(content.details.map(\.label) == ["Calendar ID", "Event ID"])
+}
+
+@Test func aCreateKeepsItsHeadlineAndIsNotAChange() {
+    let content = approval(#"{"summary": "Dinner", "event_id": "evt_1"}"#)
+    #expect(content.headline == "Dinner" && !content.isChange)
 }

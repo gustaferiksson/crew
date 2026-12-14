@@ -1,6 +1,16 @@
 import Foundation
 
 extension ChatFixture {
+    static func updateApproval() -> PendingRequest {
+        let command = "MCP tool 'update_event' on UNTRUSTED server 'calendar' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n" + #"""
+        {"summary": "Check in with the guesthouse: free cancellation until 20 May, 6 pm", "calendar_id": "family-0a1b2c3d4e@group.calendar.example.com", "event_id": "ev0a1b2c3d4e5f6a7b8c"}
+        """#
+        return .approval(ApprovalRequest(
+            id: "prompt-5e4d3c2b1a09", command: command, description: "Server 'calendar' is configured 'trust: untrusted'. Approve to run 'update_event' once, for this session, or always, or deny to block it.",
+            toolName: nil, choices: [.once, .session, .always, .deny]
+        ))
+    }
+
     static func otherApproval() -> PendingRequest {
         let command = "MCP tool 'create_event' on UNTRUSTED server 'calendar' wants to run. This tool is write-capable (no readOnlyHint=true annotation) and may modify external state.\n\nArguments:\n" + #"""
         {"summary": "Check in with the guesthouse: free cancellation until 20 May, 6 pm", "all_day": true, "availability": "AVAILABILITY_FREE", "end_time": "2027-05-14T00:00:00", "notification_level": "NONE", "start_time": "2027-05-13T00:00:00", "use_default_reminders": true, "description": "Free cancellation ends on 20 May at 18:00. Confirm the booking by then, or cancel it so the deposit is refunded. Ask about the parking spaces for two cars while you are on the phone.", "calendar_id": "family-0a1b2c3d4e@group.calendar.example.com"}

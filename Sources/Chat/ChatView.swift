@@ -38,6 +38,7 @@ struct ChatPresentation {
     var dictation: Dictation?
     var holdProgress = 0.0
     var questionProgress = QuestionProgress()
+    var showsApprovalDetails = false
 }
 
 @Observable
@@ -542,7 +543,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
                         .frame(maxWidth: 560)
                         .padding(.horizontal, 16)
                 } else if case .approval(let approval) = request {
-                    ApprovalCard(request: approval, botName: botName, asksDenyReason: actions.asksDenyReason) { choice, reason in
+                    ApprovalCard(request: approval, botName: botName, asksDenyReason: actions.asksDenyReason, showsDetails: presentation.showsApprovalDetails) { choice, reason in
                         responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
                         actions.respond(approval.id, choice, reason)
                     }

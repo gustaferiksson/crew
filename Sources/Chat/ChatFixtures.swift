@@ -5,7 +5,7 @@ enum ChatFixture {
     case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiTableStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions, markdownTable, markdownTableWide
     case composerLine, composerLines, composerRunning, composerRunningText, steer, steerTaken, waiting, busyElsewhere, subagentWorking, teammateWaits, teammateWaitsFailed
     case payment, paymentHolding, paymentApproved, paymentLoading, paymentFailed, paymentUnverified, paymentPunycode, paymentCountdown, paymentNotice, paymentOffer, paymentOfferHistory, paymentReceipts
-    case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut, approvalMcp, approvalOther
+    case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut, approvalMcp, approvalOther, approvalRename, approvalCreate, approvalUpdate, approvalSQL, approvalCommand, approvalOpaque, approvalDetails
 
     var isLive: Bool {
         [.mentions, .composerLine, .composerLines, .composerRunning, .composerRunningText, .steer, .steerTaken].contains(self)
@@ -42,6 +42,7 @@ enum ChatFixture {
         if self == .slash { return ChatPresentation(draft: "/re") }
         if self == .composerLine { return ChatPresentation(draft: "Sounds good, book the 07:10") }
         if self == .composerLines { return ChatPresentation(draft: "Sounds good. Book the 07:10 SAS flight on Friday, window seat if there is one, and put the confirmation in the trip notes so Chef can plan the meals around it.") }
+        if self == .approvalDetails { return ChatPresentation(showsApprovalDetails: true) }
         if self == .composerRunningText { return ChatPresentation(draft: "Use the staging context, not prod") }
         if self == .agentMessage { return ChatPresentation(expandedTurns: ["m1", "m2"], expandedWork: ["m1-w0"]) }
         if self == .deliveryFailure { return ChatPresentation(expandedTurns: ["t7"], expandedWork: ["t7-w0"]) }
@@ -90,6 +91,9 @@ enum ChatFixture {
         }
         if self == .approvalOther {
             return Self.otherApproval()
+        }
+        if let request = Self.eventApproval(self) {
+            return request
         }
         if self == .question {
             return .question(QuestionRequest(id: "srq-9f8e7d6c5b4a", questions: [

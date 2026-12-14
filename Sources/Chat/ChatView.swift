@@ -38,6 +38,7 @@ struct ChatPresentation {
     var dictation: Dictation?
     var holdProgress = 0.0
     var questionProgress = QuestionProgress()
+    var showsApprovalDetails = false
 }
 
 @Observable
@@ -116,6 +117,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
     private let barRoom = CGFloat.infinity
     #endif
     @State private var barHeight: CGFloat = 0
+    @State private var isReviewingApproval = false
     @State private var expansion: TranscriptExpansion
     @State private var latestActions = LatestChatActions()
     @GestureState private var dragTravel: CGFloat = 0
@@ -281,6 +283,17 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         .focusedSceneValue(\.showsPinnedCard, pinnedCard == nil ? nil : showsPinnedCard)
         #endif
         .coordinateSpace(.named(chatSpace))
+        .sheet(isPresented: $isReviewingApproval) {
+            if case .approval(let approval) = request {
+                ApprovalDetailsSheet(request: approval, botName: botName, respond: { choice, reason in
+                    responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
+                    actions.respond(approval.id, choice, reason)
+                }, done: { isReviewingApproval = false })
+            }
+        }
+        .onChange(of: request?.id, initial: true) {
+            isReviewingApproval = request != nil && presentation.showsApprovalDetails
+        }
     }
 
     @ViewBuilder private func turnView(_ turn: Turn) -> some View {
@@ -542,12 +555,16 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
                         .frame(maxWidth: 560)
                         .padding(.horizontal, 16)
                 } else if case .approval(let approval) = request {
-                    ApprovalCard(request: approval, botName: botName, asksDenyReason: actions.asksDenyReason) { choice, reason in
+                    ApprovalCard(request: approval, botName: botName, asksDenyReason: actions.asksDenyReason, respond: { choice, reason in
                         responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
                         actions.respond(approval.id, choice, reason)
-                    }
+                    }, showDetails: { isReviewingApproval = true })
+                        .id(approval.id)
                         .frame(maxWidth: 560)
                         .padding(.horizontal, 16)
+                        #if os(iOS)
+                        .onAppear { isComposerFocused = false }
+                        #endif
                 } else if request == nil, let shopOffer {
                     ShopOfferCard(botName: botName, host: shopOffer, notNow: actions.dismissShopOffer) { actions.addShop(shopOffer) }
                         .frame(maxWidth: 560)

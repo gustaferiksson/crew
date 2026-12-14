@@ -54,8 +54,8 @@ def test_approval(push: CrewPush, enqueued: list, hermes_helpers: None) -> None:
     push.pre_approval_request(command="PGPASSWORD=hunter2 psql -f 0042.sql", description="Run the migration?",
                               session_key=SESSION, session_id=SESSION, surface="gateway", tool_call_id="call-9")
     [(_, headers, payload)] = enqueued
-    assert payload["aps"]["alert"] == {"title": "Atlas", "subtitle": "Run the migration?",
-                                       "body": "PGPASSWORD=*** psql -f 0042.sql"}
+    assert payload["aps"]["alert"] == {"title": "Atlas", "body": "Allow a command to run in Terminal?"}
+    assert "actions" not in payload["aps"]
     assert payload["aps"]["category"] == "CREW_APPROVAL"
     assert payload["aps"]["interruption-level"] == "time-sensitive"
     assert payload["crew"]["request_id"] == "c0ffee"
@@ -75,7 +75,7 @@ def sandbox_approval(monkeypatch: pytest.MonkeyPatch, **entry: Any) -> None:
     ({"kind": "network", "host": "api.open-meteo.com", "label": "Open-Meteo weather"},
      "Allow site access?", "Open-Meteo weather · api.open-meteo.com"),
     ({"kind": "network", "host": "files.example.org"}, "Allow site access?", "files.example.org"),
-    ({"kind": "microphone"}, "", "Needs your approval."),
+    ({"kind": "microphone"}, "", "Needs approval"),
 ])
 def test_sandbox_approval_names_the_folder_or_site(push: CrewPush, enqueued: list, hermes_helpers: None,
                                                    monkeypatch: pytest.MonkeyPatch, entry: dict, subtitle: str,
@@ -89,36 +89,66 @@ def test_sandbox_approval_names_the_folder_or_site(push: CrewPush, enqueued: lis
     assert payload["aps"]["category"] == "CREW_APPROVAL"
 
 
-def test_mcp_trust_gate_approval_names_the_tool_and_server_not_its_arguments(push: CrewPush, enqueued: list,
-                                                                           hermes_helpers: None) -> None:
-    push.pre_llm_call(session_id=SESSION, platform="tui")
-    push.pre_approval_request(
-        command="MCP tool 'update_event' on UNTRUSTED server 'calendar' wants to run. This tool is write-capable.\n\n"
-                "Arguments:\n{\n  \"description\": \"Private plans\"\n}",
-        description="Server 'calendar' is configured 'trust: untrusted'. Approve to run 'update_event' once.",
-        session_key=SESSION, session_id=SESSION, surface="gateway", tool_call_id="call-9")
-    [(_, _, payload)] = enqueued
-    assert payload["aps"]["alert"] == {"title": "Atlas", "subtitle": "Allow update event on calendar?",
-                                       "body": "Approve or deny in Crew."}
-    assert payload["aps"]["category"] == "CREW_APPROVAL"
+TITLE = "Stäm av Tre Små Rum i Trosa: fri avbokning till 20 maj kl. 18.00"
+NOTE = "En vecka kvar till avbokning. Vigsel kl. 12.30 i Trosa stadskyrka."
+CALENDAR_ID = "cal_7f3a91"
 
 
-@pytest.mark.parametrize(("command", "description", "subtitle", "body"), [
-    ("Tool 'archive_thread' wants to run on 'notes'.\n\nArguments:\n{\"threadId\": \"t1\"}",
-     "Approve to run 'archive_thread' once, or deny. Archives the thread.",
-     "Archives the thread.", "Tool 'archive_thread' wants to run on 'notes'."),
-    ("rm -rf build", "recursive delete", "recursive delete", "rm -rf build"),
-    ("", "", "", "Needs your approval."),
+def tool_ask(tool: str, server: str, **args: Any) -> str:
+    return (f"MCP tool '{tool}' on UNTRUSTED server '{server}' wants to run. This tool is write-capable.\n\n"
+            f"Arguments:\n{json.dumps(args, indent=2, ensure_ascii=False)}")
+
+
+@pytest.mark.parametrize(("command", "subtitle", "body"), [
+    pytest.param(tool_ask("update_event", "calendar", eventId="evt_91c2", summary=TITLE),
+                 "Rename an event in Calendar?", f"New title · {TITLE}", id="rename"),
+    pytest.param(tool_ask("create_event", "calendar", calendarId=CALENDAR_ID, summary=TITLE, description=NOTE,
+                          start_time="2027-05-13T00:00:00", end_time="2027-05-14T00:00:00", all_day=True,
+                          notification_level="NONE", attendees=["ann@example.com"]),
+                 "Create an event in Calendar?", f"Thu 13 May 2027 · All day\n{TITLE}", id="create"),
+    pytest.param(tool_ask("update_event", "calendar", eventId="evt_91c2", location="Trosa stadskyrka, Trosa",
+                          description=NOTE, notification_level="NONE"),
+                 "Update an event in Calendar?", "Trosa stadskyrka, Trosa · No notifications", id="update"),
+    pytest.param(tool_ask("execute_sql", "postgres", query="UPDATE subscriptions SET plan = 'pro' WHERE id = 4821;"),
+                 "", "Allow a SQL query to run in Postgres?", id="sql"),
+    pytest.param("rm -rf build/ && git push --force", "", "Allow a command to run in Terminal?", id="command"),
+    pytest.param(tool_ask("sync_batch", "atlas", alpha="q7", delta="14", kappa="r2", omega="03b", zeta="px"),
+                 "Run “Sync batch” in Atlas?", "5 arguments", id="opaque"),
 ])
-def test_any_other_approval_never_shows_arguments_or_boilerplate(push: CrewPush, enqueued: list, hermes_helpers: None,
-                                                                 command: str, description: str, subtitle: str,
-                                                                 body: str) -> None:
+def test_approval_push_names_the_action_and_one_value(push: CrewPush, enqueued: list, hermes_helpers: None,
+                                                      monkeypatch: pytest.MonkeyPatch, command: str, subtitle: str,
+                                                      body: str) -> None:
+    monkeypatch.setattr("crew_push.hooks.bot_name", lambda profile: "Vera")
     push.pre_llm_call(session_id=SESSION, platform="tui")
-    push.pre_approval_request(command=command, description=description, session_key=SESSION, session_id=SESSION,
-                              surface="gateway")
+    push.pre_approval_request(command=command, description="Approve to run it once, or deny.",
+                              session_key=SESSION, session_id=SESSION, surface="gateway", tool_call_id="call-9")
     [(_, _, payload)] = enqueued
-    assert payload["aps"]["alert"].get("subtitle", "") == subtitle
-    assert payload["aps"]["alert"]["body"] == body
+    expected = {"title": "Vera", "body": body, **({"subtitle": subtitle} if subtitle else {})}
+    assert payload["aps"]["alert"] == expected
+    assert "actions" not in payload["aps"]
+    assert payload["aps"]["category"] == "CREW_APPROVAL"
+    assert payload["aps"]["interruption-level"] == "time-sensitive"
+
+
+def test_approval_push_clips_and_redacts_before_clipping(push: CrewPush, enqueued: list, hermes_helpers: None) -> None:
+    push.pre_llm_call(session_id=SESSION, platform="tui")
+    push.pre_approval_request(command=tool_ask("update_event", "calendar", summary="hunter2 " + "word " * 60),
+                              session_key=SESSION, session_id=SESSION, surface="gateway")
+    alert = enqueued[0][2]["aps"]["alert"]
+    assert alert["body"].startswith("New title · *** word") and alert["body"].endswith("…")
+    assert len(alert["body"]) == 140
+
+
+@pytest.mark.parametrize("command", [
+    "MCP tool 'update_event' on UNTRUSTED server 'calendar' wants to run.\n\nArguments:\nnot json",
+    "",
+])
+def test_unreadable_or_unknown_approval_says_only_needs_approval(push: CrewPush, enqueued: list,
+                                                                 hermes_helpers: None, command: str) -> None:
+    push.pre_llm_call(session_id=SESSION, platform="tui")
+    push.pre_approval_request(command=command, description="Delete everything?", session_key=SESSION,
+                              session_id=SESSION, surface="gateway")
+    assert enqueued[0][2]["aps"]["alert"] == {"title": "Atlas", "body": "Needs approval"}
 
 
 def test_approval_without_redaction_hides_the_command(push: CrewPush, enqueued: list,
@@ -126,7 +156,7 @@ def test_approval_without_redaction_hides_the_command(push: CrewPush, enqueued: 
     monkeypatch.setitem(sys.modules, "agent.redact", None)
     push.pre_llm_call(session_id=SESSION, platform="tui")
     push.pre_approval_request(command="secret", session_id=SESSION, session_key=SESSION, surface="gateway")
-    assert enqueued[0][2]["aps"]["alert"]["body"] == "Needs your approval."
+    assert enqueued[0][2]["aps"]["alert"] == {"title": "atlas", "body": "Needs approval"}
 
 
 def test_question(push: CrewPush, enqueued: list) -> None:

@@ -8,6 +8,7 @@ import threading
 import time
 from collections import OrderedDict
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Any, Callable, Literal
 
 from . import apns, frames, payments, store
@@ -56,8 +57,19 @@ MARKDOWN = (
 )
 
 
-BOILERPLATE = ("readonlyhint", "untrusted", "'trust:", "may modify external state")
-TRUST_GATE = re.compile(r"MCP tool '([^']{1,80})' on UNTRUSTED server '([^']{1,80})' wants to run\.")
+TOOL_ASKS = (re.compile(r"MCP tool '([^']{1,80})' on UNTRUSTED server '([^']{1,80})' wants to run\."),
+             re.compile(r"Tool '([^']{1,80})' wants to run on '([^']{1,80})'\."))
+CODE_KEYS = ("query", "sql", "command", "script", "code")
+TITLE_KEYS = ("summary", "title", "subject", "name")
+RECIPIENT_KEYS = ("to", "cc", "bcc", "attendees")
+LOCATION_KEYS = ("location", "where", "venue", "address")
+NOTE_KEYS = ("description", "notes", "body", "message", "text", "content")
+START_KEYS = ("start_time", "start")
+END_KEYS = ("end_time", "end")
+EDIT_VERBS = ("update", "edit", "change")
+CHANGE_VERBS = ("create", "add", "delete", "remove", *EDIT_VERBS)
+ACRONYMS = ("sql", "api", "url", "sms", "ssh", "csv", "json", "id")
+NOTIFICATIONS = {"none": "No notifications", "all": "Notifications to all", "external_only": "Notifications to external only"}
 AGENT_MESSAGE = re.compile(r"Message from (?:🤖\s*)?[^:\n(]{1,64}?(?:\s*\(@[a-z0-9][a-z0-9_-]{0,63}"
                            r"(?:@[a-zA-Z0-9][a-zA-Z0-9_-]{0,63})?\))?:|\[Message from agent '[^']{1,64}'\]")
 DELIVERY = re.compile(r"\[IMPORTANT: Background process (proc_[0-9a-f]+)\b.*bot_mode_dm\.py --run-delivery", re.DOTALL)
@@ -85,8 +97,8 @@ def plain(markdown: str) -> str:
     return next(filter(None, map(card_title, A2UI_FENCED.findall(fenced))), "")
 
 
-def clip(text: str, limit: int) -> str:
-    flat = " ".join(text.split())
+def clip(text: str, limit: int, line_break: str = " ") -> str:
+    flat = line_break.join(" ".join(line.split()) for line in text.splitlines() if line.strip())
     return flat if len(flat) <= limit else flat[: limit - 1].rstrip() + "…"
 
 
@@ -110,9 +122,10 @@ def build(event: Event, device: store.Device, *, install_id: str, now: float) ->
     collapse = (event.request_id if event.kind == "payment"
                 else f"{event.session_id}:{event.ref}" if event.room_id and event.kind == "reply"
                 else event.session_id)
-    alert = {"title": event.title, "body": clip(event.body, 400) if previews else style.generic}
+    body_limit, subtitle_limit, line_break = (140, 60, "\n") if event.kind == "approval" else (400, 120, " ")
+    alert = {"title": event.title, "body": clip(event.body, body_limit, line_break) if previews else style.generic}
     if previews and event.subtitle:
-        alert["subtitle"] = clip(event.subtitle, 120)
+        alert["subtitle"] = clip(event.subtitle, subtitle_limit)
     headers = {
         "apns-push-type": "alert",
         "apns-priority": "5" if style.level == "passive" else "10",
@@ -211,20 +224,81 @@ def sandbox_ask(approval: dict[str, Any]) -> tuple[str, str] | None:
     return None
 
 
-def prose(text: str) -> str:
-    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
-    return " ".join(s for s in sentences if s and not any(word in s.lower() for word in BOILERPLATE)
-                    and not ("approve to" in s.lower() and "deny" in s.lower()))
+def words(name: str) -> list[str]:
+    return re.sub(r"(?<=[a-z0-9])(?=[A-Z])", " ", name).lower().replace("_", " ").replace("-", " ").split()
 
 
-def generic_ask(command: str, description: str) -> tuple[str, str]:
-    match = TRUST_GATE.match(command)
-    if match is not None:
-        tool, server = match.groups()
-        return f"Allow {tool.replace('_', ' ')} on {server}?", "Approve or deny in Crew."
-    if "Arguments:" in command:
-        return prose(description), prose(command.split("Arguments:", 1)[0])
-    return prose(description) if description else description, command
+def field(args: dict[str, Any], names: tuple[str, ...]) -> str:
+    keys = {"_".join(words(key)): value for key, value in args.items()}
+    for name in names:
+        value = keys.get(name) or next((v for k, v in keys.items() if k.endswith(f"_{name}")), None)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return ""
+
+
+def all_day_line(args: dict[str, Any]) -> str:
+    if args.get("all_day") is not True:
+        return ""
+    try:
+        first = datetime.fromisoformat(field(args, START_KEYS)).date()
+        end = field(args, END_KEYS)
+        last = datetime.fromisoformat(end).date() - timedelta(days=1) if end else first
+    except ValueError:
+        return ""
+    days = " to ".join(f"{day:%a %-d %b %Y}" for day in ((first, last) if last > first else (first,)))
+    return f"{days} · All day"
+
+
+def tool_ask(tool: str, server: str, args: dict[str, Any] | None) -> tuple[str, str]:
+    if args is None:
+        return "", ""
+    source = " ".join(w.upper() if w in ACRONYMS else w.capitalize() for w in words(server))
+    name = words(tool)
+    code_key = next((key for key in CODE_KEYS if field(args, (key,))), "")
+    if code_key:
+        language = next((w.upper() for w in name if w in ACRONYMS), "")
+        noun = "query" if code_key in ("query", "sql") else code_key
+        return "", f"Allow a {' '.join(filter(None, (language, noun)))} to run in {source}?"
+    verb, *noun = name or [""]
+    editable = [key for key in args if words(key)[-1:] != ["id"]]
+    rename = verb in EDIT_VERBS and len(editable) == 1 and "_".join(words(editable[0])) in TITLE_KEYS
+    if verb in CHANGE_VERBS and len(noun) == 1 and noun[0].isalpha() and not noun[0].endswith("s"):
+        article = "an" if noun[0][0] in "aeiou" else "a"
+        question = f"Rename {article} {noun[0]} in {source}?" if rename else f"{verb.capitalize()} {article} {noun[0]} in {source}?"
+    elif verb in ("execute", "run") and len(noun) == 1 and noun[0] in ACRONYMS:
+        question = f"{verb.capitalize()} {noun[0].upper()} in {source}?"
+    else:
+        question = f"Run “{' '.join(name).capitalize()}” in {source}?"
+    title, location = field(args, TITLE_KEYS), field(args, LOCATION_KEYS)
+    notification = NOTIFICATIONS.get(str(args.get("notification_level") or "").lower(), "")
+    if rename:
+        label = "title" if "_".join(words(editable[0])) == "summary" else "_".join(words(editable[0]))
+        return question, f"New {label} · {title}"
+    if verb == "create":
+        values = "\n".join(filter(None, (all_day_line(args), title)))
+    else:
+        values = " · ".join(filter(None, (title, all_day_line(args), location, notification if verb in EDIT_VERBS else "")))
+    if values:
+        return question, values
+    meaningful = any(field(args, keys) for keys in (TITLE_KEYS, RECIPIENT_KEYS, LOCATION_KEYS, NOTE_KEYS, START_KEYS))
+    if args and not meaningful:
+        return question, f"{len(args)} argument{'' if len(args) == 1 else 's'}"
+    return "", question
+
+
+def approval_ask(command: str) -> tuple[str, str]:
+    for pattern in TOOL_ASKS:
+        match = pattern.match(command)
+        if match is None:
+            continue
+        _, marker, tail = command.partition("Arguments:")
+        try:
+            args = json.loads(tail) if marker else None
+        except ValueError:
+            return "", ""
+        return tool_ask(*match.groups(), args if isinstance(args, dict) else None)
+    return ("", "Allow a command to run in Terminal?") if command.strip() else ("", "")
 
 
 def is_bot_chat(profile: str, session_id: str) -> bool:
@@ -590,8 +664,10 @@ class CrewPush:
         if surface == "smart":
             return
         pending = pending_approval(session_key)
-        subtitle, body = sandbox_ask(pending) or generic_ask(command, description)
-        body = redact(body) or "Needs your approval."
+        asked = sandbox_ask(pending) or approval_ask(command)
+        redacted = tuple(redact(text) for text in asked)
+        subtitle, body = redacted if all(shown or not text for text, shown in zip(asked, redacted)) else ("", "")
+        body = body or KINDS["approval"].generic
         self.notify("approval", session_id or session_key, tool_call_id or str(int(time.time())),
                     body=body, subtitle=subtitle, request_id=str(pending.get("request_id") or ""))
 

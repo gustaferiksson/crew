@@ -75,8 +75,7 @@ struct ApprovalCard: View {
             }
             if let proposal = content.proposal {
                 if content.isCode {
-                    Text(verbatim: proposal)
-                        .font(.subheadline.monospaced())
+                    ApprovalCode(text: proposal, font: .subheadline)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 4)
                         .padding(.top, ApprovalMetrics.proposalGap)
                 } else {

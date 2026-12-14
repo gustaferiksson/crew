@@ -230,6 +230,7 @@ targets:
       - Sources/Chat/ApprovalCard.swift
       - Sources/Chat/ApprovalActions.swift
       - Sources/Chat/ApprovalLine.swift
+      - Sources/Chat/ApprovalCode.swift
       - Sources/Chat/ApprovalDetailsSheet.swift
       - Sources/Chat/ApprovalMetrics.swift
       - Sources/Chat/SendApprovalCard.swift

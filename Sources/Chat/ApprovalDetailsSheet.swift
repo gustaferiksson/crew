@@ -12,37 +12,55 @@ struct ApprovalDetailsSheet: View {
 
     var body: some View {
         let content = content
+        #if os(iOS)
         NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(content.question)
-                        .font(.headline)
-                        .accessibilityAddTraits(.isHeader)
-                    fullText(content)
-                    technical(content)
+            column(content)
+                .navigationTitle("Request Details")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Done", action: done)
+                    }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 20)
-                .padding(.vertical, 16)
-            }
-            .navigationTitle("Request Details")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done", action: done)
+                .safeAreaInset(edge: .bottom) {
+                    ApprovalActions(request: request, content: content, mode: content.canAllow ? .allow : .denyOnly, respond: respond)
+                        .padding(.horizontal, 20)
+                        .padding(.vertical, 12)
                 }
-            }
-            .safeAreaInset(edge: .bottom) {
-                ApprovalActions(request: request, content: content, mode: content.canAllow ? .allow : .denyOnly, respond: respond)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-            }
         }
-        #if os(macOS)
+        #else
+        VStack(spacing: 0) {
+            column(content, title: "Request Details")
+            Divider()
+            HStack {
+                Button("Done", action: done)
+                    .keyboardShortcut(.cancelAction)
+                ApprovalActions(request: request, content: content, mode: content.canAllow ? .allow : .denyOnly, respond: respond)
+            }
+            .padding(.horizontal, 20)
+            .padding(.vertical, 12)
+        }
         .frame(minWidth: 420, idealWidth: 552, maxWidth: 640, minHeight: 360, idealHeight: 520)
         #endif
+    }
+
+    private func column(_ content: ApprovalContent, title: LocalizedStringKey? = nil) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                if let title {
+                    Text(title)
+                        .font(.headline)
+                }
+                Text(content.question)
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                fullText(content)
+                technical(content)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+        }
     }
 
     @ViewBuilder
@@ -50,8 +68,7 @@ struct ApprovalDetailsSheet: View {
         if let incomplete = content.incomplete {
             Text(incomplete == .cutShort ? "Hermes sent an incomplete preview." : "Crew couldn\u{2019}t read the arguments.")
             if let fragment = content.fragment {
-                Text(verbatim: fragment)
-                    .font(.callout.monospaced())
+                ApprovalCode(text: fragment, font: .callout)
                     .textSelection(.enabled)
             }
         }
@@ -61,8 +78,7 @@ struct ApprovalDetailsSheet: View {
         }
         if let proposal = content.proposal {
             if content.isCode {
-                Text(verbatim: proposal)
-                    .font(.callout.monospaced())
+                ApprovalCode(text: proposal, font: .callout)
                     .textSelection(.enabled)
             } else {
                 ApprovalLine(prefix: content.proposalPrefix, text: proposal)
@@ -118,8 +134,7 @@ struct ApprovalDetailsSheet: View {
     }
 
     private func mono(_ text: String) -> some View {
-        Text(verbatim: text)
-            .font(.callout.monospaced())
+        ApprovalCode(text: text, font: .callout)
             .textSelection(.enabled)
     }
 

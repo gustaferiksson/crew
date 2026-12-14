@@ -27,9 +27,10 @@ nonisolated extension ApprovalContent {
         let isAllDay = allDay || (!start.hasTime && (end.map { !$0.hasTime } ?? true)) || (spansDays && isMidnight(start) && end.map(isMidnight) == true)
 
         if isAllDay {
+            let allDayLabel = String(localized: "All day")
             let last = end.map { calendar.date(byAdding: .day, value: -1, to: $0.date) ?? $0.date }
-            guard let last, last > start.date, !calendar.isDate(last, inSameDayAs: start.date) else { return start.date.formatted(day) }
-            return "\(start.date.formatted(day)) \u{2013} \(last.formatted(day))"
+            guard let last, last > start.date, !calendar.isDate(last, inSameDayAs: start.date) else { return "\(start.date.formatted(day)) \u{00B7} \(allDayLabel)" }
+            return "\(start.date.formatted(day)) \u{2013} \(last.formatted(day)) \u{00B7} \(allDayLabel)"
         }
         guard let end, end.date > start.date else { return start.date.formatted(dayTime) }
         guard calendar.isDate(start.date, inSameDayAs: end.date) else { return "\(start.date.formatted(dayTime)) \u{2013} \(end.date.formatted(dayTime))" }

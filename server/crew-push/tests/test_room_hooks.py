@@ -124,8 +124,8 @@ def test_room_approval(push: CrewPush, enqueued: list, monkeypatch: pytest.Monke
     push.pre_approval_request(command="rm -rf build", description="Delete the build folder?", session_id=SESSION,
                               session_key=SESSION, surface="gateway", tool_call_id="call-1")
     [(_, headers, payload)] = enqueued
-    assert payload["aps"]["alert"] == {"title": "Crew list two", "subtitle": "Crew Test · Delete the build folder?",
-                                       "body": "rm -rf build"}
+    assert payload["aps"]["alert"] == {"title": "Crew list two", "subtitle": "Crew Test",
+                                       "body": "Allow a command to run in Terminal?"}
     assert payload["aps"]["thread-id"] == f"group:{ROOM['room_id']}"
     assert payload["aps"]["interruption-level"] == "time-sensitive"
     assert payload["crew"]["kind"] == "approval" and payload["crew"]["room_id"] == ROOM["room_id"]

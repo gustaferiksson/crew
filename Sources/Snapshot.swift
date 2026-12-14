@@ -145,6 +145,8 @@ enum Snapshot: String {
     case chatApprovalSendCut = "chat-approval-send-cut"
     case chatApprovalMcp = "chat-approval-mcp"
     case chatApprovalOther = "chat-approval-other"
+    case chatApprovalUpdate = "chat-approval-update"
+    case chatApprovalUpdateDetails = "chat-approval-update-details"
     case inspectorShops = "inspector-shops"
     case inspectorShopsEmpty = "inspector-shops-empty"
     case inspectorShopsNoCard = "inspector-shops-no-card"

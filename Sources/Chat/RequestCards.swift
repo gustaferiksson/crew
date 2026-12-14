@@ -162,10 +162,19 @@ struct ApprovalCard: View {
     let respond: (ApprovalChoice, String?) -> Void
 
     @State private var showsFullText = false
+    @State private var showsDetails: Bool
     @State private var isDenying = false
     @State private var reason = ""
     @FocusState private var isReasonFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(request: ApprovalRequest, botName: String, asksDenyReason: Bool = true, showsDetails: Bool = false, respond: @escaping (ApprovalChoice, String?) -> Void) {
+        self.request = request
+        self.botName = botName
+        self.asksDenyReason = asksDenyReason
+        self.respond = respond
+        _showsDetails = State(initialValue: showsDetails)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -271,29 +280,38 @@ struct ApprovalCard: View {
     }
 
     private var argumentRows: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(content.rows, id: \.label) { row in
-                ApprovalArgumentRow(row: row)
-            }
-            if !content.details.isEmpty {
-                DisclosureGroup("Details") {
-                    VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
+            if !content.rows.isEmpty || showsDetails || content.rawArguments?.isEmpty == false {
+                VStack(alignment: .leading, spacing: 10) {
+                    if content.isChange {
+                        Text("Changes")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    ForEach(content.rows, id: \.label) { row in
+                        ApprovalArgumentRow(row: row)
+                    }
+                    if showsDetails {
                         ForEach(content.details, id: \.label) { row in
                             ApprovalArgumentRow(row: row)
                         }
                     }
-                    .padding(.top, 10)
+                    if let raw = content.rawArguments, !raw.isEmpty {
+                        CappedText(text: raw, font: .footnote.monospaced(), isExpanded: $showsFullText)
+                    }
                 }
-                .font(.footnote)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(.fill.tertiary, in: .rect(cornerRadius: 12))
             }
-            if let raw = content.rawArguments, !raw.isEmpty {
-                CappedText(text: raw, font: .footnote.monospaced(), isExpanded: $showsFullText)
+            if !content.details.isEmpty {
+                Button(showsDetails ? "Hide Details" : "Show Details") { showsDetails.toggle() }
+                    .font(.footnote)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.tint)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(.fill.tertiary, in: .rect(cornerRadius: 12))
     }
 
     private var denyForm: some View {

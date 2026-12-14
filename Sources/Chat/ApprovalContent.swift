@@ -24,6 +24,7 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
     let code: String?
     let summary: String?
     let headline: String?
+    let isChange: Bool
     let rows: [Row]
     let details: [Row]
     let isCutShort: Bool
@@ -50,8 +51,9 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
         let summary = [code == nil ? prose : "", Self.prose(description)].filter { !$0.isEmpty }.joined(separator: " ")
         self.summary = summary.isEmpty ? nil : summary
 
+        let isUpdate = gate.map { Self.words($0.tool).lowercased().split(separator: " ").contains { Self.updateWords.contains(String($0)) } } ?? false
         let entries = (fields ?? [:]).map { Entry(key: $0.key, name: Self.words($0.key).lowercased(), value: $0.value) }
-        let headlineEntry = Self.headlineNames
+        let headlineEntry = isUpdate ? nil : Self.headlineNames
             .flatMap { name in entries.filter { $0.name == name || $0.name.hasSuffix(" " + name) }.sorted { ($0.name.count, $0.key) < ($1.name.count, $1.key) } }
             .first { entry in
                 guard case .string = entry.value else { return false }
@@ -77,12 +79,14 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
             let text = Self.text(entry.value, key: entry.name)
             guard !text.isEmpty else { return nil }
             let label = Self.words(entry.key)
-            let isPrimary = Self.primaryNames.contains { entry.name == $0 || entry.name.hasSuffix(" " + $0) }
+            let isPrimary = (isUpdate ? Self.primaryNames + Self.headlineNames : Self.primaryNames).contains { entry.name == $0 || entry.name.hasSuffix(" " + $0) }
+                || (isUpdate && Self.headlineNames.contains { entry.name == $0 || entry.name.hasSuffix(" " + $0) })
             return Shown(row: Row(label: label.prefix(1).uppercased() + label.dropFirst(), value: text), isPrimary: isPrimary)
         }
         let whenRow = whenText.map { Row(label: String(localized: "When"), value: $0) }
         let hasPrimary = headlineEntry != nil || whenRow != nil || all.contains { $0.isPrimary }
 
+        self.isChange = isUpdate && hasPrimary
         self.headline = headlineEntry.map { Self.text($0.value) }
         self.rows = (whenRow.map { [$0] } ?? []) + all.filter { $0.isPrimary || !hasPrimary }.map { $0.row }
         self.details = hasPrimary ? all.filter { !$0.isPrimary }.map { $0.row } : []
@@ -99,6 +103,7 @@ nonisolated struct ApprovalContent: Equatable, Sendable {
         let value: JSONValue
     }
 
+    private static let updateWords = ["update", "edit", "patch", "modify", "rename", "set", "change"]
     private static let headlineNames = ["summary", "title", "subject", "name"]
     private static let primaryNames = ["to", "cc", "bcc", "recipient", "recipients", "attendees", "from", "date", "when", "due", "location", "where", "venue", "address", "description", "notes", "body", "message", "text", "content", "start", "end"]
 

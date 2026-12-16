@@ -23,6 +23,7 @@ final class ChatSession: AttachmentSource {
     private(set) var todos: [TodoItem] = []
     var returned: [String] = []
     var dismissedOffer: Turn.ID?
+    private(set) var seenFailure: Turn.ID?
     private(set) var generatingTool: String?
     private(set) var statusLine: String?
     private(set) var failure: String?
@@ -347,6 +348,11 @@ final class ChatSession: AttachmentSource {
         endedPayment = nil
         guard runtime != nil else { return }
         Task { await checkAwaitedPayment() }
+    }
+
+    func markFailureSeen() {
+        guard let last = transcript.turns.last, last.status == .error else { return }
+        seenFailure = last.id
     }
 
     func dismissEndedPayment() {

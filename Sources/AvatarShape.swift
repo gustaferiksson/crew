@@ -47,7 +47,7 @@ enum AvatarExpression: String, CaseIterable, Identifiable, Sendable {
         case .happy: Eyes(width: 0.27, height: 0.17, tilt: 14, split: 17)
         case .laughing: Eyes(width: 0.34, height: 0.13, tilt: 20, split: 18)
         case .angry: Eyes(width: 0.34, height: 0.15, tilt: 30, split: 17)
-        case .sad: Eyes(width: 0.22, height: 0.4, tilt: -28, split: 16)
+        case .sad: Eyes(left: Eye(width: 0.42, height: 0.17, tilt: -16), right: Eye(width: 0.42, height: 0.17, tilt: 46), split: 14)
         case .scared: Eyes(width: 0.4, height: 0.6, tilt: 0, split: 20.5)
         case .wary: Eyes(left: Eye(width: 0.21, height: 0.4, tilt: 0), right: Eye(width: 0.22, height: 0.15, tilt: 0), split: 16)
         case .confused: Eyes(left: Eye(width: 0.2, height: 0.44, tilt: -18), right: Eye(width: 0.28, height: 0.17, tilt: 14), split: 16.5)

@@ -40,7 +40,7 @@ final class ChatSessions {
         let status = store.statuses[bot] ?? .idle
         guard status == .idle || status == .unread, let session = sessions[bot], let last = session.transcript.turns.last else { return status }
         if last.status == .streaming, session.failure == nil { return .working }
-        return last.status == .error ? .failed : status
+        return last.status == .error && last.id != session.seenFailure ? .failed : status
     }
 
     func summary(of bot: Bot, in store: BotStore) -> BotSummary {

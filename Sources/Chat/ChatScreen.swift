@@ -163,6 +163,7 @@ struct ChatScreen: View {
             drafts.update(bot.id, to: ([drafts.text(for: bot.id)] + returned).filter { !$0.isEmpty }.joined(separator: "\n"))
         }
         .onChange(of: bots.cachedChats[bot.id] == nil, seedLoadedCache)
+        .onDisappear { session?.markFailureSeen() }
         .onChange(of: live.canonicalSession?.position, initial: true) {
             bots.markSeen(live)
         }

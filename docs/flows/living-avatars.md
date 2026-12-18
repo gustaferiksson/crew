@@ -19,7 +19,7 @@ Every pose is applied on top of the bot's expression: lid openness scales the ey
 | Unread | Rest | Same rhythm as idle with plain blinks; the unread dot already says it, so the happy blink plays only on arrival (Transitions). |
 | Working | Reading | Eyes read along a line: start on the left (gaze x -0.04), drift right to +0.04 over about 1.1 s (ease in out), snap back left in 0.18 s, next line; after 2 to 4 lines a pause at rest with a blink, 2 to 5 s, so a list of several working bots stays calm next to their Working labels and badges. The first move also waits that pause, so a quick working blip doesn't twitch. |
 | Needs approval, question, payment (waiting) | Wide | Eyes turn toward the viewer (centring 0.8, gaze y +0.02, i.e. slightly down toward the face's middle) and open 25 % larger, eased in 0.35 s; held, with idle blinks. |
-| Failed | Squint, then Sad | On entering failed: lids to 22 % and eyes 35 % wider (a wince) in 0.12 s, held 0.45 s, then open into the Sad expression (as today), which stays. |
+| Failed | Squint, then Sad | On entering failed: lids to 45 % and eyes 10 % wider (a wince) in 0.12 s, held 0.45 s, then open into the Sad expression (eyes sloping down and out, level across the face), which stays until you leave the chat. The Failed label and badge clear with it; the error stays in the chat, and a new failure shows again. |
 | Dormant (idle and read, last activity 7 days or more ago) | Sleepy | Lids at 50 %, gaze y +0.02 (down); slow blinks (close in 0.25 s) every 8 to 14 s. Any activity wakes it: the next status is a normal state. Bots without a session are never dormant. |
 
 ### Transitions (play once, when the avatar sees the change)

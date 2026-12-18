@@ -44,6 +44,27 @@ private func contract() throws -> [String: JSONValue] {
     #expect(limit.switchable(among: [ModelProvider(slug: "openai-codex", name: "Codex", models: ["anthropic/claude-haiku-4.5"])], current: nil) == nil)
 }
 
+@MainActor @Test func aFailureClearsFromTheBotOnceItsChatWasLeft() throws {
+    let start = try JSONDecoder().decode(GatewayEvent.self, from: Data(#"{"type":"message.start","payload":{}}"#.utf8))
+    let limit = try JSONDecoder().decode(GatewayEvent.self, from: JSONEncoder().encode(try #require(try contract()["rate_limit"])))
+    let store = BotStore(fixture: [crewTest], statuses: [:])
+    let session = ChatSession(fixture: crewTest, transcript: Transcript(), todos: [])
+    let chats = ChatSessions(fixture: [crewTest.id: session])
+
+    session.apply(start)
+    session.markFailureSeen()
+    session.apply(limit)
+    #expect(chats.status(of: crewTest.id, in: store) == .failed)
+
+    session.markFailureSeen()
+    #expect(chats.status(of: crewTest.id, in: store) == .idle)
+    #expect(session.transcript.turns.last?.limit != nil)
+
+    session.apply(start)
+    session.apply(limit)
+    #expect(chats.status(of: crewTest.id, in: store) == .failed)
+}
+
 @MainActor @Test func aRateLimitSaysHowSoonItResets() throws {
     let turn = try failedTurn("rate_limit")
     let limit = try #require(turn.limit)

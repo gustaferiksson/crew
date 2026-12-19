@@ -254,6 +254,7 @@ nonisolated private struct ApproveParams: Encodable, Sendable {
 final class GroupSession: AttachmentSource {
     let room: Room
     var failure: String?
+    var failureIsTransient: Bool { failure == Self.retryPendingMessage }
     private(set) var events: [RoomEvent] = []
     private(set) var driver = RoomState.Driver()
     private(set) var context: RoomContext?
@@ -482,6 +483,13 @@ final class GroupSession: AttachmentSource {
         return RoomParams(roomID: room.id, taskID: taskID, memberID: action?.memberID, executionGeneration: action?.executionGeneration)
     }
 
+    static let retryPendingMessage = String(localized: "Hermes is still checking on that reply. Try Retry again in a moment.")
+
+    nonisolated static func isRetryPending(_ error: Error) -> Bool {
+        guard case GatewayError.rpc(5118, let message) = error else { return false }
+        return message.hasSuffix("retry shortly")
+    }
+
     func retry(_ taskID: String) {
         let params = retryParams(for: taskID)
         retrying.insert(taskID)
@@ -491,7 +499,7 @@ final class GroupSession: AttachmentSource {
                 _ = try await gateway.call("groups.retry", params, as: JSONValue.self)
                 await refresh()
             } catch {
-                failure = error.localizedDescription
+                failure = Self.isRetryPending(error) ? Self.retryPendingMessage : error.localizedDescription
             }
         }
     }

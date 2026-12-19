@@ -98,7 +98,7 @@ struct GroupChatScreen: View {
             try? await Task.sleep(for: .seconds(2))
             showsOffline = !Task.isCancelled
         }
-        .alert("Something Went Wrong", isPresented: Binding(get: { session?.failure != nil }, set: { if !$0 { session?.failure = nil } })) {
+        .alert(session?.failureIsTransient == true ? "Still Checking" : "Something Went Wrong", isPresented: Binding(get: { session?.failure != nil }, set: { if !$0 { session?.failure = nil } })) {
             Button("OK", role: .cancel) {}
         } message: {
             Text(session?.failure ?? "")

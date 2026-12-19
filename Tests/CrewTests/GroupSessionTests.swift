@@ -193,6 +193,15 @@ private let wake = RoomAction(kind: "retry", memberID: "ada, scout", taskID: "pr
     #expect(bare == ["room_id": "room-test", "task_id": "t-unlisted"])
 }
 
+@Test func aRefusedRetryWhileTheLostAttemptResolvesIsTransient() {
+    let pending = GatewayError.rpc(code: 5118, message: "the lost attempt is still being resolved; retry shortly")
+    let other = GatewayError.rpc(code: 5118, message: "no retryable room task matches task_id")
+
+    #expect(GroupSession.isRetryPending(pending))
+    #expect(!GroupSession.isRetryPending(other))
+    #expect(!GroupSession.isRetryPending(GatewayError.rpc(code: 4115, message: "hosted room driver is unavailable")))
+}
+
 @Test func roomSettingsShowAsNoticesOfWhatChanged() throws {
     let session = try recordedRoom("context.log.json", state: "context.state.json")
     let notices = session.transcript.turns.compactMap(\.notice)

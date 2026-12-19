@@ -8,6 +8,7 @@ struct SendApprovalCard: View {
     @State private var showsFullText = false
     @State private var expandedRecipients: Set<String> = []
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.requestDeadline) private var deadline
 
     private static let collapsedRecipients = 3
 
@@ -23,6 +24,7 @@ struct SendApprovalCard: View {
                 Text("\(botName)\u{2019}s \(connection)")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
+                RequestDeadlineLine()
             }
             .layoutPriority(2)
             if send.isCutShort {
@@ -59,6 +61,7 @@ struct SendApprovalCard: View {
             .buttonStyle(.bordered)
         Button("Allow Once") { respond(.once) }
             .buttonStyle(.borderedProminent)
+            .disabled(deadline?.isExpired == true)
     }
 
     private var details: some View {

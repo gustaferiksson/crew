@@ -31,6 +31,7 @@ enum Snapshot: String {
     case chatQuestions = "chat-questions"
     case chatQuestionsSnacks = "chat-questions-snacks"
     case chatQuestionLong = "chat-question-long"
+    case chatQuestionExpired = "chat-question-expired"
     case chatOffline = "chat-offline"
     case chatAttachments = "chat-attachments"
     case chatDictation = "chat-dictation"

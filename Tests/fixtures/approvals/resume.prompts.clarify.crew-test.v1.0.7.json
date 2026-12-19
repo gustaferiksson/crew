@@ -1,0 +1,19 @@
+{
+  "session_id": "rt-7f3a91c2",
+  "open_requests": [],
+  "prompts": [
+    {
+      "choices": [
+        "red (Recommended)",
+        "blue"
+      ],
+      "execution_generation": 26,
+      "kind": "clarify",
+      "multi_select": false,
+      "prompt_id": "7e76da6c6b",
+      "question": "Which colour do you prefer?",
+      "timeout_s": 90
+    }
+  ],
+  "approval_mode": null
+}

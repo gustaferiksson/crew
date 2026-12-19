@@ -18,6 +18,11 @@ struct ApprovalActions: View {
     @State private var isConfirming = false
     @FocusState private var isReasonFocused: Bool
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.requestDeadline) private var deadline
+
+    private var isExpired: Bool {
+        deadline?.isExpired == true
+    }
 
     var body: some View {
         if isDenying {
@@ -59,8 +64,13 @@ struct ApprovalActions: View {
         deny
     }
 
-    @ViewBuilder
     private var primary: some View {
+        Group { primaryButton }
+            .disabled(isExpired)
+    }
+
+    @ViewBuilder
+    private var primaryButton: some View {
         switch mode {
         case .allow:
             Button(request.subject == .command ? "Allow Once" : "Allow") { respond(.once, nil) }
@@ -102,6 +112,7 @@ struct ApprovalActions: View {
                 .frame(width: ApprovalMetrics.moreLabel, height: ApprovalMetrics.moreLabel)
                 .accessibilityLabel("More Choices")
         }
+        .disabled(isExpired)
         .menuStyle(.button)
         .menuIndicator(.hidden)
         .buttonBorderShape(.circle)

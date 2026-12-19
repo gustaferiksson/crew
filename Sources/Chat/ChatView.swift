@@ -547,18 +547,22 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
                     .simultaneousGesture(DragGesture(minimumDistance: 10).onEnded { if $0.translation.height > 0 { isComposerFocused = false } })
                     #endif
                 } else if case .approval(let approval) = request, let send = approval.send {
-                    SendApprovalCard(send: send, botName: botName) { choice in
-                        responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
-                        actions.respond(approval.id, choice, nil)
+                    RequestDeadlineScope(endsAt: approval.endsAt) {
+                        SendApprovalCard(send: send, botName: botName) { choice in
+                            responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
+                            actions.respond(approval.id, choice, nil)
+                        }
                     }
                         .id(approval.id)
                         .frame(maxWidth: 560)
                         .padding(.horizontal, 16)
                 } else if case .approval(let approval) = request {
-                    ApprovalCard(request: approval, botName: botName, asksDenyReason: actions.asksDenyReason, respond: { choice, reason in
-                        responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
-                        actions.respond(approval.id, choice, reason)
-                    }, showDetails: { isReviewingApproval = true })
+                    RequestDeadlineScope(endsAt: approval.endsAt) {
+                        ApprovalCard(request: approval, botName: botName, asksDenyReason: actions.asksDenyReason, respond: { choice, reason in
+                            responses.append(choice == .deny ? .impact(flexibility: .rigid) : .success)
+                            actions.respond(approval.id, choice, reason)
+                        }, showDetails: { isReviewingApproval = true })
+                    }
                         .id(approval.id)
                         .frame(maxWidth: 560)
                         .padding(.horizontal, 16)
@@ -571,9 +575,11 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
                         .padding(.horizontal, 16)
                 }
                 if case .question(let question) = request {
-                    QuestionCard(request: question, botName: botName, progress: presentation.questionProgress) { answers in
-                        responses.append(.success)
-                        actions.answer(question.id, answers)
+                    RequestDeadlineScope(endsAt: question.endsAt) {
+                        QuestionCard(request: question, botName: botName, progress: presentation.questionProgress) { answers in
+                            responses.append(.success)
+                            actions.answer(question.id, answers)
+                        }
                     }
                         .id(question.id)
                         .frame(maxWidth: 560)

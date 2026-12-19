@@ -224,6 +224,9 @@ targets:
       - Sources/Chat/Composer.swift
       - Sources/Chat/Dictation.swift
       - Sources/Chat/RequestCards.swift
+      - Sources/Chat/RequestDeadline.swift
+      - Sources/Chat/RequestDeadlineLine.swift
+      - Sources/Chat/RequestDeadlineScope.swift
       - Sources/Chat/SendApproval.swift
       - Sources/Chat/ApprovalContent.swift
       - Sources/Chat/ApprovalContentDates.swift

@@ -1,0 +1,6 @@
+{
+  "code": 4001,
+  "message": "stale_generation",
+  "method": "clarify.respond",
+  "seconds_after_request": 97
+}

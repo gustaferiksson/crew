@@ -15,6 +15,7 @@ nonisolated struct ApprovalRequest: Identifiable, Sendable, Equatable {
     var subject = ApprovalSubject.command
     var risk: String?
     var send: SendApproval?
+    var endsAt: Date?
 
     var isPayment: Bool {
         command.hasPrefix(paymentCommandPrefix)
@@ -115,6 +116,7 @@ nonisolated struct QuestionRequest: Identifiable, Sendable, Equatable {
 
     let id: String
     let questions: [Question]
+    var endsAt: Date?
 
     func answers(_ progress: QuestionProgress) -> [String: String]? {
         var answers: [String: String] = [:]
@@ -169,6 +171,7 @@ struct QuestionCard: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var isVoiceOverOn
     @Environment(\.accessibilitySwitchControlEnabled) private var isSwitchControlOn
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    @Environment(\.requestDeadline) private var deadline
 
     init(request: QuestionRequest, botName: String, progress: QuestionProgress = QuestionProgress(), answer: @escaping ([String: String]) -> Void) {
         self.request = request
@@ -186,7 +189,7 @@ struct QuestionCard: View {
     }
 
     private var canAdvance: Bool {
-        isLastStep ? request.answers(progress) != nil : question?.answer(in: progress) != nil
+        deadline?.isExpired != true && (isLastStep ? request.answers(progress) != nil : question?.answer(in: progress) != nil)
     }
 
     var body: some View {
@@ -204,6 +207,7 @@ struct QuestionCard: View {
                         .accessibilityLabel("Question \(progress.step + 1) of \(request.questions.count)")
                 }
             }
+            RequestDeadlineLine()
             if let question {
                 ZStack(alignment: .topLeading) {
                     page(question)

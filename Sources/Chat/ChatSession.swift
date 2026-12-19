@@ -394,6 +394,8 @@ final class ChatSession: AttachmentSource {
                 } else if let runtime {
                     try await send(gateway, runtime, profile)
                 }
+            } catch let error as GatewayError where error.endsPrompt {
+                return
             } catch {
                 failure = error.localizedDescription
             }
@@ -655,7 +657,11 @@ final class ChatSession: AttachmentSource {
     }
 
     private func open(_ request: ServerRequest) {
-        guard let runtime, request.sessionID == runtime, !openRequests.contains(where: { $0.id == request.id }) else { return }
+        guard let runtime, request.sessionID == runtime else { return }
+        if let held = openRequests.firstIndex(where: { $0.id == request.id }) {
+            if let endsAt = request.endsAt { openRequests[held].endsAt = endsAt }
+            return
+        }
         openRequests.append(request)
         if PendingRequest(request)?.isPayment == true { lookUp(request) }
         guard case .approval(let approval) = PendingRequest(request), let target = SendApproval.target(of: approval.command), !mcpServers.contains(target.server) else { return }
@@ -773,7 +779,7 @@ final class ChatSession: AttachmentSource {
             return transcript.apply(.messageComplete(text: "", status: .error, error: payload.message))
         }
         if type == "approval.request" || type == "clarify.request" {
-            guard let runtime, let request = ServerRequest(prompt: event.payload, in: runtime) else { return }
+            guard let runtime, let request = ServerRequest(liveEvent: event.payload, in: runtime) else { return }
             return open(request)
         }
         if type == "approval.settled" || type == "clarify.settled" {
@@ -799,13 +805,15 @@ extension PendingRequest {
     nonisolated init?(_ request: ServerRequest) {
         guard let data = try? JSONEncoder().encode(request.params) else { return nil }
         if request.method == "approval", let params = try? JSONDecoder().decode(ApprovalParams.self, from: data) {
-            self = .approval(ApprovalRequest(id: request.id, params: params))
+            var approval = ApprovalRequest(id: request.id, params: params)
+            approval.endsAt = request.endsAt
+            self = .approval(approval)
             return
         }
         if request.method == "clarify", let params = try? JSONDecoder().decode(ClarifyParams.self, from: data) {
             self = .question(QuestionRequest(id: request.id, questions: params.questions.map {
                 QuestionRequest.Question(id: $0.qid, text: $0.question, choices: $0.choices ?? [], isMultiSelect: $0.multiSelect ?? false)
-            }))
+            }, endsAt: request.endsAt))
             return
         }
         return nil

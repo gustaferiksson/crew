@@ -90,6 +90,7 @@ nonisolated struct ServerRequest: Decodable, Sendable, Identifiable {
     let method: String
     let sessionID: RuntimeSessionID?
     let params: JSONValue
+    var endsAt: Date?
 
     private enum CodingKeys: String, CodingKey {
         case id, method, params
@@ -99,11 +100,12 @@ nonisolated struct ServerRequest: Decodable, Sendable, Identifiable {
         case sessionID = "session_id"
     }
 
-    init(id: String, method: String, sessionID: RuntimeSessionID?, params: JSONValue) {
+    init(id: String, method: String, sessionID: RuntimeSessionID?, params: JSONValue, endsAt: Date? = nil) {
         self.id = id
         self.method = method
         self.sessionID = sessionID
         self.params = params
+        self.endsAt = endsAt
     }
 
     init(from decoder: any Decoder) throws {
@@ -124,7 +126,15 @@ nonisolated extension ServerRequest {
         if kind == "clarify" {
             fields["questions"] = .array([.object(["qid": .string(id), "question": fields["question"] ?? .string(""), "choices": fields["choices"] ?? .null, "multi_select": fields["multi_select"] ?? .null])])
         }
-        self.init(id: id, method: kind, sessionID: session, params: .object(fields))
+        let endsAt: Date? = if case .number(let seconds) = fields["remaining_s"] { Date.now.addingTimeInterval(seconds) } else { nil }
+        self.init(id: id, method: kind, sessionID: session, params: .object(fields), endsAt: endsAt)
+    }
+
+    /// A request seen the moment it opens: `timeout_s` counts from now. A `session.resume` entry has no elapsed time, so only its `remaining_s` gives an end.
+    init?(liveEvent prompt: JSONValue?, in session: RuntimeSessionID) {
+        self.init(prompt: prompt, in: session)
+        guard endsAt == nil, case .object(let fields) = prompt, case .number(let seconds) = fields["timeout_s"] else { return }
+        endsAt = Date.now.addingTimeInterval(seconds)
     }
 }
 
@@ -159,6 +169,13 @@ nonisolated final class Broadcast<Element: Sendable>: Sendable {
         for continuation in continuations.withLock({ Array($0.values) }) {
             continuation.yield(element)
         }
+    }
+}
+
+nonisolated extension GatewayError {
+    var endsPrompt: Bool {
+        guard case .rpc(_, let message) = self else { return false }
+        return message.hasPrefix("stale_")
     }
 }
 

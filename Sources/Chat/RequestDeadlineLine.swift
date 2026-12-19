@@ -5,13 +5,19 @@ struct RequestDeadlineLine: View {
 
     var body: some View {
         if let deadline {
-            Text(deadline.text)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .onChange(of: deadline.isExpired) { _, isExpired in
-                    guard isExpired else { return }
-                    AccessibilityNotification.Announcement(deadline.text).post()
+            Group {
+                if deadline.isExpired {
+                    Text("Expired")
+                } else {
+                    Text("Expires \(Text(.currentDate, format: .reference(to: deadline.endsAt, allowedFields: [.minute])))")
                 }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .onChange(of: deadline.isExpired) { _, isExpired in
+                guard isExpired else { return }
+                AccessibilityNotification.Announcement(String(localized: "Expired")).post()
+            }
         }
     }
 }

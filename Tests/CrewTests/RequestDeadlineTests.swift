@@ -58,23 +58,6 @@ private func seconds(until date: Date?) throws -> Double {
     #expect(abs(try seconds(until: corrected.endsAt) - 10) < 2)
 }
 
-@Test func theLineReadsInWholeMinutesThenUnderAMinuteThenExpired() {
-    let now = Date(timeIntervalSinceReferenceDate: 1000)
-    func text(_ remaining: Double) -> String { RequestDeadline(endsAt: now.addingTimeInterval(remaining), now: now).text }
-    #expect(text(300) == "Expires in 5 min")
-    #expect(text(61) == "Expires in 2 min")
-    #expect(text(60) == "Expires in under a minute")
-    #expect(text(0) == "Expired")
-    #expect(text(-5) == "Expired")
-}
-
-@Test func theLineRefreshesOnMinuteBoundariesAndAtTheEnd() {
-    let now = Date(timeIntervalSinceReferenceDate: 1000)
-    let end = now.addingTimeInterval(150)
-    #expect(RequestDeadline.refreshDates(endsAt: end, from: now) == [now, end.addingTimeInterval(-120), end.addingTimeInterval(-60), end])
-    #expect(RequestDeadline.refreshDates(endsAt: now.addingTimeInterval(-1), from: now) == [now])
-}
-
 @Test func theRecordedRefusalOfALateAnswerEndsThePromptWithoutAFailure() throws {
     let refusal = try JSONDecoder().decode([String: JSONValue].self, from: recorded("clarify.respond.late.refusal.crew-test.v1.0.7.json"))
     guard case .number(let code)? = refusal["code"], case .string(let message)? = refusal["message"] else { throw CocoaError(.coderReadCorrupt) }

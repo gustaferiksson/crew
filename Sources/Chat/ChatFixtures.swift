@@ -2,7 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum ChatFixture {
-    case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiTableStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions, markdownTable, markdownTableWide
+    case conversation, history, earlierLoading, earlierFailed, timestamps, workLog, workLogTools, question, questions, questionsSnacks, questionLong, questionExpired, offline, attachments, dictation, mentions, slash, slashOutput, agentMessage, agentMessageGroup, routine, deliveryFailure, limitFailure, a2ui, a2uiCards, a2uiForm, a2uiTable, a2uiTableExpanded, a2uiChart, a2uiComponents, a2uiMap, a2uiCarousel, a2uiCarouselStates, a2uiPinned, a2uiPinnedSheet, a2uiExpanded, a2uiProducts, a2uiUpdates, a2uiStreaming, a2uiTableStreaming, a2uiServings, a2uiServingsScaled, a2uiSaved, a2uiTimer, a2uiShopping, reactions, markdownTable, markdownTableWide
     case composerLine, composerLines, composerRunning, composerRunningText, steer, steerTaken, waiting, busyElsewhere, subagentWorking, teammateWaits, teammateWaitsFailed
     case payment, paymentHolding, paymentApproved, paymentLoading, paymentFailed, paymentUnverified, paymentPunycode, paymentCountdown, paymentNotice, paymentOffer, paymentOfferHistory, paymentReceipts
     case approvalFolder, approvalSite, approvalUnknown, approvalSend, approvalSendLong, approvalSendCut, approvalMcp, approvalOther, approvalRename, approvalCreate, approvalUpdate, approvalSQL, approvalCommand, approvalOpaque, approvalDetails
@@ -99,6 +99,11 @@ enum ChatFixture {
             return .question(QuestionRequest(id: "srq-9f8e7d6c5b4a", questions: [
                 .init(id: "env", text: "Which environment should I deploy to?", choices: ["Staging", "Production", "Both, staging first"]),
             ], endsAt: .now.addingTimeInterval(80)))
+        }
+        if self == .questionExpired {
+            return .question(QuestionRequest(id: "srq-2b4d6f8a0c1e", questions: [
+                .init(id: "env", text: "Which environment should I deploy to?", choices: ["Staging", "Production", "Both, staging first"]),
+            ], endsAt: .now.addingTimeInterval(-30)))
         }
         if self == .questionLong {
             return .question(QuestionRequest(id: "srq-7c6b5a4f3e2d", questions: [
@@ -586,7 +591,7 @@ struct ChatFixtureScreen: View {
             AddShopSheet(profile: "default", site: shopOffer ?? "") { _ in }
         }
         .overlay(alignment: .topLeading) {
-            if fixture.isPayment || [.question, .questions, .questionsSnacks, .questionLong].contains(fixture) {
+            if fixture.isPayment || [.question, .questions, .questionsSnacks, .questionLong, .questionExpired].contains(fixture) {
                 Color.clear
                     .frame(width: 1, height: 1)
                     .accessibilityElement()

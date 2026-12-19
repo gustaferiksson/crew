@@ -64,19 +64,22 @@ struct ApprovalActions: View {
         deny
     }
 
-    @ViewBuilder
     private var primary: some View {
+        Group { primaryButton }
+            .disabled(isExpired)
+    }
+
+    @ViewBuilder
+    private var primaryButton: some View {
         switch mode {
         case .allow:
             Button(request.subject == .command ? "Allow Once" : "Allow") { respond(.once, nil) }
                 .buttonStyle(.borderedProminent)
                 .frame(minWidth: Self.minimumWidth)
-                .disabled(isExpired)
         case .review:
             Button("Review\u{2026}", action: review)
                 .buttonStyle(.borderedProminent)
                 .frame(minWidth: Self.minimumWidth)
-                .disabled(isExpired)
         case .denyOnly:
             EmptyView()
         }

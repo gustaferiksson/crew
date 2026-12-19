@@ -6,8 +6,8 @@ struct RequestDeadlineScope<Content: View>: View {
 
     var body: some View {
         if let endsAt {
-            TimelineView(.explicit(RequestDeadline.refreshDates(endsAt: endsAt, from: .now))) { context in
-                content.environment(\.requestDeadline, RequestDeadline(endsAt: endsAt, now: context.date))
+            TimelineView(.explicit([endsAt])) { _ in
+                content.environment(\.requestDeadline, RequestDeadline(endsAt: endsAt, isExpired: .now >= endsAt))
             }
         } else {
             content

@@ -27,7 +27,7 @@ A reconnect keeps the end already held: a resume or replay that repeats the requ
 ## The card line
 
 - **Where:** one footnote, secondary line directly under the card's title (approval: under the question; send approval: under "<Bot>'s <connection>"; question: under "<Bot> has a question"). No icon, no tint, no new surface, one footnote line of height; it is not one of the scrolling rows.
-- **Text:** "Expires in 4 min" (whole minutes, rounded up), "Expires in under a minute" from 60 s, "Expired" at the end. No seconds counter. Shown from the start. Refreshed by a `TimelineView(.explicit)` at each minute boundary, the 60 s mark and the end, like the card timer; nothing ticks per second.
+- **Text:** "Expires in 4 minutes" is the system's self-updating `Text(.currentDate, format: .reference(to: endsAt, allowedFields: [.minute]))` inside "Expires …", so no seconds counter and no refresh schedule of ours; "Expired" at the end. Only a `TimelineView(.explicit([endsAt]))` in `RequestDeadlineScope` switches to the expired state. Shown from the start.
 - **VoiceOver:** the line is plain text; minute changes post nothing. Reaching the end posts one accessibility announcement, "Expired".
 - **Dynamic Type, light, dark, iPhone, Mac:** footnote style, system secondary colour on both platforms, no red.
 - **No end known:** no line, exactly today's card.
@@ -59,7 +59,6 @@ A reconnect keeps the end already held: a resume or replay that repeats the requ
   - The recorded resume entry has no end (`request.endsAt == nil` fails when `timeout_s` is read for resume entries).
   - A resume entry with `remaining_s` ends that far ahead; `created_at`/`deadline_at` are ignored.
   - A reconnect keeps the held end, and a snapshot with `remaining_s` replaces it (`abs(corrected.endsAt - 10) < 2` fails when `open` does not update a held request).
-  - The line text at 300, 61, 60, 0 and -5 s, and the refresh dates (`RequestDeadline`).
   - The recorded refusal (`code 4001`, `stale_generation`) ends a prompt without a failure, and other errors do not (`.endsPrompt` fails when it does not match `stale_`).
 - **Real server:** the live `timeout_s` and the late-answer refusal were recorded on crew-test (about 2 min per probe: `Tests/chat_probe/run.sh late-answer`). The stamped and restored shapes are deliberately not covered.
-- **Renders (macOS, light and dark):** `chat-approval-command` and `chat-question`. The "Expired" state is covered by tests only.
+- **Renders (macOS, light and dark):** `chat-approval-command`, `chat-question` and `chat-question-expired`. The expired state (disabled Send and choices, Skip enabled) is checked by the `chat-question-expired` render, not a unit test.

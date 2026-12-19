@@ -22,7 +22,7 @@ extension ChatFixture {
             nil
         }
         if fixture == .approvalCommand {
-            return .approval(ApprovalRequest(id: "prompt-2d4f6a8c0e11", command: "rm -rf build/ && git push --force", description: "", toolName: "terminal", choices: [.once, .session, .always, .deny], requester: "Vera"))
+            return .approval(ApprovalRequest(id: "prompt-2d4f6a8c0e11", command: "rm -rf build/ && git push --force", description: "", toolName: "terminal", choices: [.once, .session, .always, .deny], requester: "Vera", endsAt: .now.addingTimeInterval(210)))
         }
         guard let arguments else { return nil }
         return .approval(ApprovalRequest(

@@ -34,6 +34,8 @@ struct ApprovalCard: View {
                 .accessibilityAddTraits(.isHeader)
                 .fixedSize(horizontal: false, vertical: true)
                 .layoutPriority(2)
+            RequestDeadlineLine()
+                .layoutPriority(2)
             ViewThatFits(in: .vertical) {
                 lines(content)
                 ScrollView {

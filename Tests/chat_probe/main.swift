@@ -2397,6 +2397,24 @@ if phases.contains("history") {
     for line in summary(reloaded.transcript) { print("  ", line) }
 }
 
+if phases.contains("late-answer") {
+    let bot = try await crewTest()
+    let chat = try await attached(bot)
+    record("late-answer")
+    chat.send("Use your clarify tool to ask me one question: which colour I prefer, with the choices red and blue. Then reply with my answer.", mode: .send)
+    try await waitIdle(chat, timeout: 120) { $0.request != nil || !$0.isRunning }
+    guard case .question(let question) = chat.request, let runtime = chat.runtime else { print("LATE no question"); exit(1) }
+    print("LATE asked", question.id)
+    try await Task.sleep(for: .seconds(97))
+    do {
+        try await gateway.respondToClarify(question.id, with: "blue", in: runtime, profile: "crew-test")
+        print("LATE accepted")
+    } catch {
+        print("LATE refused", error)
+    }
+    try await waitIdle(chat, timeout: 120)
+}
+
 eventLog = nil
 await gateway.disconnect()
 exit(0)

@@ -98,7 +98,7 @@ enum ChatFixture {
         if self == .question {
             return .question(QuestionRequest(id: "srq-9f8e7d6c5b4a", questions: [
                 .init(id: "env", text: "Which environment should I deploy to?", choices: ["Staging", "Production", "Both, staging first"]),
-            ]))
+            ], endsAt: .now.addingTimeInterval(80)))
         }
         if self == .questionLong {
             return .question(QuestionRequest(id: "srq-7c6b5a4f3e2d", questions: [

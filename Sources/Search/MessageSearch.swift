@@ -31,7 +31,7 @@ nonisolated struct MessageHit: Identifiable, Hashable, Sendable {
         let plain = raw.trimmingPrefix("...").trimmingCharacters(in: .whitespacesAndNewlines)
         let isCutNotice = match.role == "user" && raw.hasPrefix("...") && plain.hasSuffix("]")
         guard ["user", "assistant"].contains(match.role), !isCutNotice,
-              !["[IMPORTANT: Background process", "[System:", "<a2ui-action>"].contains(where: { plain.hasPrefix($0) })
+              !["[IMPORTANT: Background process", "[ASYNC DELEGATION ", "[System:", "<a2ui-action>"].contains(where: { plain.hasPrefix($0) })
         else { return nil }
         let agentMessage = match.role == "user" ? AgentMessage(plain) : nil
         self.bot = bot.id

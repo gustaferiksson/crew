@@ -89,6 +89,7 @@ private nonisolated struct HistoryPage: Decodable {
     @Test func titleNoticeDeliveryAndWidgetRowsAreDropped() {
         #expect(MessageHit(bot: crewTest, match: match("Use your terminal tool to run ls", role: nil, title: "Bot Chat")) == nil)
         #expect(MessageHit(bot: crewTest, match: match("[IMPORTANT: Background process proc_1 finished >>>boat<<<", role: "user")) == nil)
+        #expect(MessageHit(bot: crewTest, match: match("[ASYNC DELEGATION BATCH COMPLETE — deleg_1] >>>boat<<<", role: "user")) == nil)
         #expect(MessageHit(bot: crewTest, match: match("[System: The active model is >>>boat<<<", role: "user")) == nil)
         #expect(MessageHit(bot: crewTest, match: match("<a2ui-action>{\"name\": \">>>boat<<<\"}</a2ui-action>", role: "user")) == nil)
         #expect(MessageHit(bot: crewTest, match: match("{\"ok\": true, \">>>boat<<<\": 1}", role: "tool")) == nil)

@@ -235,14 +235,14 @@ nonisolated func noticeText(kind: String?, content: String) -> String? {
     if kind == "hidden", let host = content.wholeMatch(of: /I added https:\/\/(\S+) to your shops\. Continue the purchase\./)?.1 {
         return String(localized: "Added \(String(host)) to Shops")
     }
-    let isUntyped = kind == "internal_notification" || kind == nil
-    if isUntyped, let name = content.prefixMatch(of: /\[Cronjob "(.+?)(?:" output — |\.\.\.$)/)?.1 {
+    if kind == "internal_notification" || kind == nil, let name = content.prefixMatch(of: /\[Cronjob "(.+?)(?:" output — |\.\.\.$)/)?.1 {
         return String(localized: "Routine: \(String(name.wholeMatch(of: /\[bot:[A-Za-z0-9][A-Za-z0-9_-]*\]\s*(.*)/)?.1 ?? name))")
     }
     if kind == "personality_switch" { return String(localized: "Personality changed") }
     if kind == "auto_continue" { return String(localized: "Resumed interrupted turn") }
-    if kind == "async_delegation_complete" || isUntyped && content.hasPrefix("[ASYNC DELEGATION ") { return String(localized: "Background work finished") }
-    if kind == "process_complete" || isUntyped && content.prefixMatch(of: /\[IMPORTANT: Background process [^\n]*\(exit code/) != nil { return String(localized: "Background process finished") }
+    if kind == "async_delegation_complete" { return String(localized: "Background work finished") }
+    if kind == "process_complete" { return String(localized: "Background process finished") }
+    if kind == "internal_notification", AgentMessage(content) == nil { return String(localized: "Background update") }
     return nil
 }
 
@@ -440,7 +440,7 @@ extension Transcript {
                 let parts = mergedUserRows(in: text)
                 let answeredAt = sorted.dropFirst(position + 1).first.flatMap { $0.role == "user" ? nil : Date(timeIntervalSince1970: $0.timestamp) } ?? date
                 for (index, part) in parts.enumerated() {
-                    let kind = index == 0 ? row.displayKind : nil
+                    let kind = index == 0 || AgentMessage(part) == nil ? row.displayKind : nil
                     let start = index == 0 ? date : answeredAt
                     let delivery = deliveryProcess(in: part)
                     let notice = delivery == nil ? noticeText(kind: kind, content: part) : nil

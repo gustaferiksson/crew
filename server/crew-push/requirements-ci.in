@@ -3,4 +3,4 @@ httpx
 h2
 PyJWT[crypto]
 fastapi
-opentelemetry-api<1.46
+opentelemetry-api<1.47

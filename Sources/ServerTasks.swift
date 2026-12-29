@@ -26,26 +26,32 @@ struct ServerTasks: ViewModifier {
             .task(id: isLive && server.connection.state == .connected ? push.readiness : nil) {
                 guard isLive, server.connection.state == .connected else { return }
                 if [.notDetermined, .provisional].contains(push.authorization) { await push.authorize() }
-                await push.register(on: server.connection)
+                await push.register(on: server)
             }
             .onChange(of: owns && !server.bots.clearedUnread.isEmpty, initial: true) {
                 guard owns else { return }
                 let cleared = server.bots.takeClearedUnread()
                 Task {
-                    for bot in cleared { await push.announceRead(of: bot, on: server.connection) }
+                    for bot in cleared { await push.announceRead(of: bot, on: server) }
                 }
             }
             .onChange(of: server.bots.bots) {
                 guard owns else { return }
                 server.chats.sync(with: server.bots.bots, statuses: server.bots.liveStatuses)
             }
+            #if os(iOS)
+            .onChange(of: isLive && server.bots.isLoaded ? server.bots.voiceBots(on: server.name) : nil, initial: true) { _, bots in
+                guard let bots else { return }
+                publish(bots, of: server.key)
+            }
+            #endif
             .onChange(of: server.bots.liveStatuses) {
                 guard owns else { return }
                 server.chats.sync(with: server.bots.bots, statuses: server.bots.liveStatuses)
             }
             .onChange(of: server.bots.statuses) { old, new in
                 guard owns else { return }
-                push.notifyLocally(from: old, to: new, bots: server.bots.bots)
+                push.notifyLocally(from: old, to: new, on: server)
             }
             .onChange(of: owns && server.connection.state == .signedOut, initial: true) { _, isSignedOut in
                 guard isSignedOut else { return }

@@ -21,7 +21,7 @@ struct AskBotIntent: AppIntent {
     @MainActor
     func perform() async throws -> some ReturnsValue<String> & ProvidesDialog {
         let deadline = ContinuousClock.now + .seconds(20)
-        guard let (stored, urlSession) = restoredURLSession() else {
+        guard let target = VoiceBot.cached().first(where: { $0.id == bot.id }), let (stored, urlSession) = restoredURLSession(on: target.server) else {
             throw BotTurnFailure(errorDescription: String(localized: "Sign in to Crew first."))
         }
         guard let gateway = await connectedGateway(to: stored.server, with: urlSession) else {
@@ -29,9 +29,8 @@ struct AskBotIntent: AppIntent {
         }
         let answer: BotAnswer
         do {
-            let known = VoiceBot.cached().first { $0.name == bot.id }?.session.map(StoredSessionID.init(rawValue:))
-            let (_, snapshot) = try await openBotChat(known, profile: bot.id, via: gateway)
-            let params = ["submission_id": UUID().uuidString.lowercased(), "session_id": snapshot.sessionID.rawValue, "profile": bot.id, "text": message]
+            let (_, snapshot) = try await openBotChat(target.session.map(StoredSessionID.init(rawValue:)), profile: target.name, via: gateway)
+            let params = ["submission_id": UUID().uuidString.lowercased(), "session_id": snapshot.sessionID.rawValue, "profile": target.name, "text": message]
             answer = try await BotAnswer.wait(in: snapshot.sessionID, for: gateway.events(), after: { try await gateway.call("prompt.submit", params, as: SubmitStatus.self) }, until: deadline)
         } catch let failure as BotTurnFailure {
             await gateway.disconnect()

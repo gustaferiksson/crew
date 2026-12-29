@@ -28,8 +28,8 @@ nonisolated func restore(_ cookies: [StoredCookie], into jar: HTTPCookieStorage)
     }
 }
 
-nonisolated func restoredURLSession() -> (session: StoredSession, urlSession: URLSession)? {
-    guard let stored = readKeychain(account: "session").flatMap({ try? JSONDecoder().decode(StoredSession.self, from: $0) }), !stored.cookies.isEmpty else { return nil }
+nonisolated func restoredURLSession(on server: String? = nil) -> (session: StoredSession, urlSession: URLSession)? {
+    guard let stored = readKeychain(account: server.map { "session.\($0)" } ?? "session").flatMap({ try? JSONDecoder().decode(StoredSession.self, from: $0) }), !stored.cookies.isEmpty else { return nil }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForRequest = 10
     restore(stored.cookies, into: configuration.httpCookieStorage ?? HTTPCookieStorage.shared)

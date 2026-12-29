@@ -6,16 +6,17 @@ nonisolated enum PinnedWidgetContent: Equatable, Sendable {
     case noPins
     case bot(VoiceBot, PinnedGlance?)
 
-    init(bot name: String?, bots: [VoiceBot], glances: [String: PinnedGlance]) {
+    init(bot id: String?, bots: [VoiceBot], glances: [String: PinnedGlance]) {
+        let bots = VoiceBot.onServer(of: id, in: bots)
         guard !bots.isEmpty else {
             self = .signedOut
             return
         }
-        if let name {
-            self = bots.first { $0.name == name }.map { .bot($0, glances[name]) } ?? .missingBot
+        if let id {
+            self = bots.first { $0.id == id }.map { .bot($0, glances[id]) } ?? .missingBot
             return
         }
-        let newest = bots.filter { !$0.hidden }.compactMap { bot in glances[bot.name].map { (bot: bot, glance: $0) } }.max { $0.glance.pinnedAt < $1.glance.pinnedAt }
+        let newest = bots.filter { !$0.hidden }.compactMap { bot in glances[bot.id].map { (bot: bot, glance: $0) } }.max { $0.glance.pinnedAt < $1.glance.pinnedAt }
         self = newest.map { .bot($0.bot, $0.glance) } ?? .noPins
     }
 
@@ -25,7 +26,7 @@ nonisolated enum PinnedWidgetContent: Equatable, Sendable {
         case .missingBot: String(localized: "Choose a bot")
         case .noPins: String(localized: "No pinned cards")
         case .bot(let bot, let glance):
-            glance.map { $0.title ?? String(localized: "Card from \(bot.title)") } ?? String(localized: "No pinned card")
+            glance.map { $0.title ?? String(localized: "Card from \(bot.label)") } ?? String(localized: "No pinned card")
         }
     }
 
@@ -33,7 +34,7 @@ nonisolated enum PinnedWidgetContent: Equatable, Sendable {
         switch self {
         case .signedOut, .missingBot: nil
         case .noPins: String(localized: "Pinned cards from your bots appear here.")
-        case .bot(let bot, _): bot.title
+        case .bot(let bot, _): bot.label
         }
     }
 

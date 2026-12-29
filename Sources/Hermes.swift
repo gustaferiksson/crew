@@ -46,7 +46,7 @@ nonisolated enum HermesError: LocalizedError, Equatable {
         if case .badCredentials = self { return "Wrong username or password." }
         if case .rateLimited = self { return "Too many sign-in attempts. Wait a minute and try again." }
         if case .unsupported(let reason) = self { return reason }
-        if case .identityChanged = self { return "This server's identity changed since you signed in. Sign in again to trust it." }
+        if case .identityChanged = self { return "This server's identity changed since you signed in. It may have been reinstalled or replaced." }
         if case .keychain(let status) = self { return "Couldn't save the session to the Keychain (\(status))." }
         if case .server(let code, let detail) = self { return detail ?? "The server answered with an error (\(code))." }
         return "The server sent a response Crew doesn't understand."

@@ -120,6 +120,7 @@ enum Snapshot: String {
     case settingsAccountSignedOut = "settings-account-signed-out"
     case settingsNotifications = "settings-notifications"
     case settingsNotificationsAsk = "settings-notifications-ask"
+    case settingsNotificationsServers = "settings-notifications-servers"
     case groupChat = "group-chat"
     case groupChatPaused = "group-chat-paused"
     case groupChatContext = "group-chat-context"

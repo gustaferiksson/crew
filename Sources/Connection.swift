@@ -2,8 +2,8 @@ import Foundation
 import Network
 import Observation
 
-nonisolated func denyPayment(in sessionID: String, of profile: String, requestID: String) async -> Bool {
-    guard let (stored, urlSession) = restoredURLSession(), let gateway = await connectedGateway(to: stored.server, with: urlSession) else { return false }
+nonisolated func denyPayment(in sessionID: String, of profile: String, requestID: String, on server: String?) async -> Bool {
+    guard let (stored, urlSession) = restoredURLSession(on: server), let gateway = await connectedGateway(to: stored.server, with: urlSession) else { return false }
     let answered = (try? await gateway.respondToApproval(requestID, with: "deny", in: RuntimeSessionID(rawValue: sessionID), profile: profile)) != nil
     await gateway.disconnect()
     return answered
@@ -44,11 +44,11 @@ final class Connection {
         if let session { startGateway(for: session) }
     }
 
-    init(fixture state: State, server: URL, name: String? = nil, signInError: HermesError? = nil, crewPush: PluginStatus? = nil) {
-        self.urlSession = URLSession(configuration: .ephemeral)
+    init(fixture state: State, server: URL, name: String? = nil, installID: String = "fixture", signInError: HermesError? = nil, crewPush: PluginStatus? = nil, urlSession: URLSession = URLSession(configuration: .ephemeral)) {
+        self.urlSession = urlSession
         self.account = "session"
         self.cookieJar = HTTPCookieStorage.shared
-        self.session = state == .signedOut ? nil : StoredSession(server: server, installID: "fixture", cookies: [], name: name)
+        self.session = state == .signedOut ? nil : StoredSession(server: server, installID: installID, cookies: [], name: name)
         self.state = state
         self.signInError = signInError
         self.crewPush = crewPush

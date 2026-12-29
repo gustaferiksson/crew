@@ -12,7 +12,7 @@ struct VoiceAvatar: View {
 
     private var photo: Image? {
         let options = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 120] as CFDictionary
-        guard let url = VoiceBot.photoDirectory?.appending(path: bot.name),
+        guard let url = VoiceBot.photoDirectory(of: bot.server)?.appending(path: bot.id),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options) else { return nil }
         return Image(decorative: image, scale: 1)

@@ -23,6 +23,10 @@ final class CardTimers {
         "timer.\(chat ?? "").\(surface).\(timer)"
     }
 
+    var chats: Set<String> {
+        Set(entries.keys.compactMap { $0.split(separator: ".", omittingEmptySubsequences: false).dropFirst().first.map(String.init) })
+    }
+
     func timer(_ key: String) -> CardTimer {
         CardTimer(entries[key]?.state)
     }

@@ -15,11 +15,15 @@ extension Snapshot {
         #if os(macOS)
         if self == .servers { return true }
         #endif
-        return [.settingsAccount, .settingsAccountSignedOut, .settingsNotifications, .settingsNotificationsAsk].contains(self)
+        return [.settingsAccount, .settingsAccountSignedOut, .settingsNotifications, .settingsNotificationsAsk, .settingsNotificationsServers].contains(self)
     }
 
     static let fixturePush = PushCenter(
-        fixture: .registered(apnsConfigured: true), plugin: PluginStatus(pluginVersion: "0.2.0", installId: "fixture", apnsConfigured: true, http2: true, devices: 2),
+        fixture: [
+            nil: PushState(status: .registered(apnsConfigured: true), plugin: PluginStatus(pluginVersion: "0.2.0", installId: "fixture", apnsConfigured: true, http2: true, devices: 2, features: ["rooms"])),
+            "mini": PushState(status: .notInstalled),
+            "studio": PushState(status: .registered(apnsConfigured: true), plugin: PluginStatus(pluginVersion: "0.7.0", installId: "studio", apnsConfigured: true, http2: true, devices: 1)),
+        ],
         authorization: requested == .settingsNotificationsAsk ? .notDetermined : .authorized
     )
 
@@ -46,6 +50,11 @@ extension Snapshot {
     }
 
     var servers: [Server] {
+        if self == .settingsNotificationsServers {
+            return [nil, "mini", "studio", "attic"].map { key in
+                Server(fixture: Connection(fixture: key == "attic" ? .unreachable : .connected, server: URL(string: "https://\(key ?? "hermes").example.com")!), key: key, bots: BotStore(fixture: [], statuses: [:]))
+            }
+        }
         let first = Server(fixture: connection, bots: bots, chats: chats, groups: groups)
         guard [.sidebarServers, .servers, .newBotServers].contains(self) else { return [first] }
         let bot = { (name: String, minutesAgo: Double, preview: String, meta: BotMeta) in

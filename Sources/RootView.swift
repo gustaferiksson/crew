@@ -73,8 +73,11 @@ struct RootView: View {
             } else if Snapshot.requested?.isSettings == true {
                 #if os(macOS)
                 SettingsOpener()
+                #else
+                NotificationSettings()
+                    .environment(Snapshot.fixturePush)
                 #endif
-            } else if servers.all.allSatisfy({ $0.connection.state == .signedOut }) {
+            } else if servers.isSignedOut {
                 LoginView(server: servers.all[0])
                     .id(servers.all[0].id)
             } else {

@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ServerPicker: View {
     @Binding var selection: Server.ID?
+    var needsRooms = false
 
     @Environment(Servers.self) private var servers
 
@@ -10,9 +11,11 @@ struct ServerPicker: View {
             Section {
                 Picker("Server", selection: $selection) {
                     ForEach(servers.all) { server in
-                        Text(server.connection.state == .connected ? server.name : String(localized: "\(server.name) (offline)"))
+                        let isOnline = server.connection.state == .connected
+                        let hasRooms = !needsRooms || server.groups.isSupported
+                        Text(!isOnline ? String(localized: "\(server.name) (offline)") : hasRooms ? server.name : String(localized: "\(server.name) (no rooms)"))
                             .tag(Optional(server.id))
-                            .selectionDisabled(server.connection.state != .connected)
+                            .selectionDisabled(!isOnline || !hasRooms)
                     }
                 }
             }

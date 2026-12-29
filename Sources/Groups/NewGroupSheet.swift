@@ -47,7 +47,7 @@ struct NewGroupSheet: View {
                             .symbolRenderingMode(.multicolor)
                     }
                 }
-                ServerPicker(selection: $server)
+                ServerPicker(selection: $server, needsRooms: true)
                 Section("Name") {
                     TextField("Name", text: $name, prompt: Text(resolvedName.isEmpty ? String(localized: "Room Name") : resolvedName))
                 }

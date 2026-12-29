@@ -13,8 +13,8 @@ private func glance(_ surface: String, title: String = "Groceries", done: Int = 
     PinnedGlance(surface: surface, title: title, subtitle: nil, symbol: "cart", tone: "success", progress: .init(done: done, total: 6))
 }
 
-private func bot(_ name: String, hidden: Bool = false) -> VoiceBot {
-    VoiceBot(name: name, title: name.capitalized, session: nil, lastActive: nil, shape: "blob", color: "#8b5cf6", expression: nil, hidden: hidden)
+private func bot(_ name: String, hidden: Bool = false, on server: String? = nil) -> VoiceBot {
+    VoiceBot(name: name, title: name.capitalized, session: nil, lastActive: nil, shape: "blob", color: "#8b5cf6", expression: nil, hidden: hidden, server: server)
 }
 
 @MainActor @Test func theWidgetFileHoldsThePinnedCardAsTheChatShowsIt() {
@@ -100,6 +100,14 @@ private func bot(_ name: String, hidden: Bool = false) -> VoiceBot {
     #expect(PinnedWidgetContent(bot: "scout", bots: bots, glances: glances) == .bot(bots[1], nil))
     #expect(PinnedWidgetContent(bot: "gone", bots: bots, glances: glances) == .missingBot)
     #expect(PinnedWidgetContent(bot: "chef", bots: [], glances: glances) == .signedOut)
+}
+
+@Test func aWidgetFollowsItsBotOnItsOwnServer() {
+    let bots = [bot("chef"), bot("chef", on: "mini")]
+    let glances = ["chef": glance("recipe"), "chef@mini": glance("route", title: "Hike")]
+    #expect(PinnedWidgetContent(bot: "chef", bots: bots, glances: glances) == .bot(bots[0], glances["chef"]))
+    #expect(PinnedWidgetContent(bot: "chef@mini", bots: bots, glances: glances) == .bot(bots[1], glances["chef@mini"]))
+    #expect(PinnedWidgetContent(bot: "chef@mini", bots: [bots[0]], glances: glances) == .signedOut)
 }
 
 @Test func withoutAChoiceTheNewestPinOfAListedBotShows() {

@@ -5,7 +5,7 @@ import Testing
     private func server(_ key: String?) throws -> Server {
         let root = URL.temporaryDirectory.appending(path: "servers-\(UUID().uuidString)")
         let server = Server(
-            fixture: Connection(fixture: .connected, server: try #require(URL(string: "https://hermes.example.com"))),
+            fixture: Connection(fixture: .connected, server: try #require(URL(string: "https://hermes.example.com")), installID: key ?? "first"),
             key: key,
             bots: BotStore(files: ServerFiles(server: key, support: root, caches: root)),
             groups: GroupStore(fixture: [try JSONDecoder().decode(Room.self, from: Data(#"{"room_id":"room-\#(key ?? "first")","name":"Room","members":[],"created_at":0,"updated_at":0}"#.utf8))])
@@ -57,6 +57,19 @@ import Testing
 
         both.all[0].bots.apply(roster: try JSONDecoder().decode([Bot].self, from: Data(#"[{"name":"scout"}]"#.utf8)))
         #expect(both.distinguishingName(for: bot) == nil)
+    }
+
+    @Test(arguments: [("mini", nil), ("first", 1), ("other", 0), ("other", 1)] as [(String, Int?)])
+    func signingInNeverPutsAServerWhereAnotherBelongs(installID: String, slot: Int?) async throws {
+        let servers = Servers(fixture: [try server(nil), try server("mini")])
+        let session = StoredSession(server: try #require(URL(string: "https://hermes.example.com")), installID: installID, cookies: [])
+
+        await #expect {
+            try await servers.accept(session, as: slot.map { servers.all[$0] })
+        } throws: { error in
+            if case HermesError.unsupported = error { true } else { false }
+        }
+        #expect(servers.all.map(\.connection.identity?.installID) == ["first", "mini"])
     }
 
     @Test func aSessionSavedBeforeServersHadNamesStillLoads() throws {

@@ -60,6 +60,7 @@ struct BotsView: View {
         let selected = servers.list.bots.first { $0.id == selection }
         let selectedRoom = servers.rooms.first { $0.selectionID == selection }
         let server = servers.server(of: selection ?? "")
+        let creationServer = servers.all.first { $0.id == creatingOn } ?? servers.all[0]
         #if os(macOS)
         let inspector: Binding<Bool>? = selected == nil && selectedRoom == nil ? nil : $showsBot
         #endif
@@ -108,11 +109,11 @@ struct BotsView: View {
         #endif
         .sheet(isPresented: $isCreating) {
             NewBotSheet(server: $creatingOn) { selection = $0 }
-                .server(servers.all.first { $0.id == creatingOn } ?? servers.all[0])
+                .server(creationServer)
         }
         .sheet(isPresented: $isCreatingGroup) {
             NewGroupSheet(server: $creatingOn) { selection = $0.selectionID }
-                .server(servers.all.first { $0.id == creatingOn } ?? servers.all[0])
+                .server(creationServer)
         }
         .sheet(item: $signingIn) { ServerLoginSheet(server: $0) }
         .modifier(BotDeletion(bot: $deleting) { id in
@@ -154,8 +155,9 @@ struct BotsView: View {
         .onChange(of: servers.list.bots.map(\.id)) { _, ids in
             if let selection, servers.server(of: selection).bots.isLoaded, !selection.hasPrefix("group:"), !ids.contains(selection) { self.selection = nil }
         }
-        .onChange(of: servers.rooms.map(\.selectionID)) { _, ids in
-            if let selection, selection.hasPrefix("group:"), !ids.contains(selection) { self.selection = nil }
+        .onChange(of: servers.rooms.map(\.selectionID)) { old, ids in
+            guard let selection, selection.hasPrefix("group:"), !ids.contains(selection) else { return }
+            if old.contains(selection) || servers.all.allSatisfy(\.groups.isLoaded) { self.selection = nil }
         }
         .onChange(of: selected) { _, bot in
             if let bot { servers.server(of: bot.id).bots.markSeen(bot) }
@@ -190,7 +192,7 @@ struct BotsView: View {
             openWindow(id: "main")
             #endif
             selection = route.selectionID
-            if route.kind == "payment", let requestID = route.requestID { servers.server(of: route.selectionID).chats.expectPayment(requestID, for: route.profile) }
+            if route.kind == "payment", let requestID = route.requestID { servers.server(of: route.selectionID).chats.expectPayment(requestID, for: route.selectionID) }
         }
         #if os(iOS)
         .onOpenURL { url in

@@ -17,6 +17,8 @@ final class Servers {
 
     var hasSeveral: Bool { all.count > 1 }
 
+    var isSignedOut: Bool { !hasSeveral && all[0].connection.state == .signedOut }
+
     var rooms: [Room] { all.flatMap(\.groups.rooms) }
 
     var list: BotList {
@@ -40,7 +42,11 @@ final class Servers {
     }
 
     func signIn(to address: String, username: String, password: String, name: String = "", as server: Server?) async throws {
-        var session = try await authenticate(to: address, username: username, password: password)
+        try await accept(authenticate(to: address, username: username, password: password), named: name, as: server)
+    }
+
+    func accept(_ session: StoredSession, named name: String = "", as server: Server?) async throws {
+        var session = session
         if let other = all.first(where: { $0.id != server?.id && $0.connection.identity?.installID == session.installID }) {
             throw HermesError.unsupported(String(localized: "This server is already added as \(other.name)."))
         }
@@ -51,11 +57,14 @@ final class Servers {
             all = (all + [Server(key: session.installID)]).sorted { ($0.key ?? "") < ($1.key ?? "") }
             return
         }
-        if let known = server.connection.identity, known.installID == session.installID { session.name = known.name ?? session.name }
-        if server.key == nil || server.key == session.installID { return try server.connection.start(session) }
-        guard !hasSeveral else {
+        let known = server.connection.identity
+        let isSame = session.installID == (known?.installID ?? server.key)
+        guard isSame || !hasSeveral else {
             throw HermesError.unsupported(String(localized: "This isn't the server Crew knows as \(server.name). Remove \(server.name) in the server settings, then add this one."))
         }
+        if isSame { session.name = known?.name ?? session.name }
+        if isSame || server.key == nil { return try server.connection.start(session) }
+
         await remove(server)
         try all[0].connection.start(session)
     }

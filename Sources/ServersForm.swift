@@ -2,6 +2,9 @@ import SwiftUI
 
 struct ServersForm: View {
     @Environment(Servers.self) private var servers
+    #if os(macOS)
+    @Environment(\.openWindow) private var openWindow
+    #endif
     @AppStorage("username") private var firstUsername = ""
     @State private var isAdding = false
     @State private var signingIn: Server?
@@ -51,15 +54,25 @@ struct ServersForm: View {
         .sheet(isPresented: $isAdding) { ServerLoginSheet(server: nil) }
         .sheet(item: $signingIn) { ServerLoginSheet(server: $0) }
         .sheet(item: $settingModels) { ModelForAllBotsSheet().server($0) }
-        .confirmationDialog("Sign out of \(leaving.map { servers.hasSeveral ? $0.name : $0.connection.identity?.server.host() ?? $0.name } ?? "")?", isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { server in
-            Button("Sign Out", role: .destructive) { Task { await leave(server) } }
+        .confirmationDialog(leavingTitle, isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }), titleVisibility: .visible, presenting: leaving) { server in
+            Button(server.connection.state == .signedOut ? "Remove" : "Sign Out", role: .destructive) { Task { await leave(server) } }
         } message: { _ in
             if servers.hasSeveral {
                 Text("Crew forgets this session and the unsent drafts, pinned cards and card choices of its bots on this device. Your other servers stay signed in.")
             } else {
+                #if os(macOS)
                 Text("Crew forgets this session, the unsent drafts, pinned cards and card choices on this Mac, and closes its chat windows.")
+                #else
+                Text("Crew forgets this session, the unsent drafts, pinned cards and card choices on this device.")
+                #endif
             }
         }
+    }
+
+    private var leavingTitle: String {
+        guard let leaving else { return "" }
+        if leaving.connection.state == .signedOut { return String(localized: "Remove \(leaving.name)?") }
+        return String(localized: "Sign out of \(servers.hasSeveral ? leaving.name : leaving.connection.identity?.server.host() ?? leaving.name)?")
     }
 
     @ViewBuilder
@@ -86,7 +99,12 @@ struct ServersForm: View {
     }
 
     private func signOutButton(for server: Server) -> some View {
-        Button(server.connection.state == .signedOut ? "Remove…" : "Sign Out…", role: .destructive) { leaving = server }
+        #if os(macOS)
+        let role: ButtonRole? = nil
+        #else
+        let role: ButtonRole? = .destructive
+        #endif
+        return Button(server.connection.state == .signedOut ? "Remove…" : "Sign Out…", role: role) { leaving = server }
             .disabled(busy != nil)
     }
 
@@ -94,6 +112,9 @@ struct ServersForm: View {
         busy = server.id
         await signOut(server)
         busy = nil
+        #if os(macOS)
+        if servers.isSignedOut { openWindow(id: "main") }
+        #endif
     }
 }
 

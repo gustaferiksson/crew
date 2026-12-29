@@ -14,12 +14,14 @@ struct SignOut: DynamicProperty {
         let isOnly = !servers.hasSeveral
         let rooms = server.groups.rooms
         let chats = server.bots.bots.map(\.id) + rooms.map(\.selectionID)
-        await push.unregister(on: server.connection)
+        await push.unregister(on: server)
         await servers.remove(server)
 
         guard isOnly else {
             for room in rooms { layout.clear(room.id) }
-            for chat in chats {
+            let stored = Set(drafts.texts.keys).union(pins.chats.keys).union(cardState?.chats.keys.map(\.self) ?? []).union(cardTimers?.chats ?? [])
+            let ownerless = stored.filter { !$0.hasPrefix("group:") && servers.owner(of: $0) == nil }
+            for chat in ownerless.union(chats) {
                 drafts.clear(chat)
                 pins.clear(chat)
                 cardState?.clear(chat)

@@ -2,11 +2,6 @@ import Foundation
 import ImageIO
 import Observation
 import SwiftUI
-#if os(iOS)
-import AppIntents
-import CoreSpotlight
-import WidgetKit
-#endif
 
 nonisolated struct BotMeta: Hashable, Sendable {
     var title: String?
@@ -329,7 +324,7 @@ nonisolated struct ServerFiles {
         guard let server else {
             roster = support.appending(path: "bots.json")
             #if os(iOS)
-            photos = VoiceBot.photoDirectory ?? caches.appending(path: "avatars")
+            photos = VoiceBot.photoDirectory(of: nil) ?? caches.appending(path: "avatars")
             #else
             photos = caches.appending(path: "avatars")
             #endif
@@ -338,7 +333,11 @@ nonisolated struct ServerFiles {
         }
 
         roster = support.appending(path: "\(folder)/servers/\(server)/bots.json")
+        #if os(iOS)
+        photos = VoiceBot.photoDirectory(of: server) ?? caches.appending(path: "\(folder)/servers/\(server)/avatars")
+        #else
         photos = caches.appending(path: "\(folder)/servers/\(server)/avatars")
+        #endif
         chats = caches.appending(path: "\(folder)/servers/\(server)/transcripts")
     }
 }
@@ -376,9 +375,6 @@ final class BotStore {
     private(set) var clearedUnread: [Bot] = []
     private var gateway: Gateway?
     private var generation = 0
-    #if os(iOS)
-    @ObservationIgnored private var siriBots: [BotEntity]?
-    #endif
     private var urlSession: URLSession?
     private var reloadTask: Task<Void, Never>?
     private var isRosterSaved = false
@@ -618,10 +614,7 @@ final class BotStore {
         try? FileManager.default.removeItem(at: cacheURL)
         try? FileManager.default.removeItem(at: photoDirectory)
         #if os(iOS)
-        guard server == nil else { return }
-        VoiceBot.cacheURL.map { try? FileManager.default.removeItem(at: $0) }
-        WidgetCenter.shared.reloadTimelines(ofKind: PinnedGlance.widgetKind)
-        publishToSiri([])
+        publish([], of: server)
         #endif
     }
 
@@ -673,34 +666,15 @@ final class BotStore {
         encoder.dateEncodingStrategy = .secondsSince1970
         try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? encoder.encode(bots).write(to: cacheURL, options: .atomic)
-        #if os(iOS)
-        guard server == nil, let voiceURL = VoiceBot.cacheURL else { return }
-        let voiceBots = bots.map { bot in
-            let look = bot.meta.look(name: bot.name)
-            let photo = bot.hasAvatar && bot.meta.imageKind != "shape"
-            return VoiceBot(name: bot.name, title: bot.title, session: bot.canonicalSession?.id.rawValue, lastActive: bot.canonicalSession?.lastActive, shape: look.shape.rawValue, color: look.color, expression: photo ? nil : bot.meta.expression, hidden: bot.meta.hidden == true)
-        }
-        let voiceData = try? encoder.encode(voiceBots)
-        if let voiceData, voiceData != (try? Data(contentsOf: voiceURL)) {
-            try? FileManager.default.createDirectory(at: voiceURL.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try? voiceData.write(to: voiceURL, options: .atomic)
-            WidgetCenter.shared.reloadTimelines(ofKind: PinnedGlance.widgetKind)
-        }
-        publishToSiri(voiceBots.filter { !$0.hidden }.map { BotEntity(id: $0.name, title: $0.title) })
-        #endif
     }
 
-    #if os(iOS)
-    private func publishToSiri(_ entities: [BotEntity]) {
-        guard entities != siriBots else { return }
-        siriBots = entities
-        Task {
-            try? await CSSearchableIndex.default().deleteAppEntities(ofType: BotEntity.self)
-            try? await CSSearchableIndex.default().indexAppEntities(entities)
-            CrewShortcuts.updateAppShortcutParameters()
+    func voiceBots(on serverName: String) -> [VoiceBot] {
+        bots.map { bot in
+            let look = bot.meta.look(name: bot.name)
+            let photo = bot.hasAvatar && bot.meta.imageKind != "shape"
+            return VoiceBot(name: bot.name, title: bot.title, session: bot.canonicalSession?.id.rawValue, lastActive: bot.canonicalSession?.lastActive, shape: look.shape.rawValue, color: look.color, expression: photo ? nil : bot.meta.expression, hidden: bot.meta.hidden == true, server: server, serverName: serverName)
         }
     }
-    #endif
 
     private func refreshPhotos(_ gateway: Gateway) async {
         guard let photoDirectory else { return }

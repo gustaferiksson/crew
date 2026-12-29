@@ -27,7 +27,7 @@ With one server the only addition is Add Server in the account settings: no serv
 ## States
 
 - **One server unreachable:** its last known rows stay, marked as unreachable, and the connection pill names the server. The other servers work normally.
-- **Session expired on one server:** only that server asks for sign in.
+- **Session expired on one server:** its rows leave the list and the connection pill offers Sign In for that server. Its drafts and pins stay for when it is back.
 - **No bots on a server:** the server still shows in Settings; the bot list shows nothing for it.
 - **Signed out of the last server:** the sign-in screen, as today.
 
@@ -35,11 +35,4 @@ With one server the only addition is Add Server in the account settings: no serv
 
 - **Bots messaging bots on another server.** Hermes does this between the servers with `hermes peer add`, with no client involved. Desktop also has a client relay, but it keeps one roster per server that the last client overwrites, so Crew and Desktop would undo each other.
 - **Rooms with bots from two servers.** Hermes needs HTTPS between the servers, extra setup on the lending one and access that expires. A room belongs to one server in Crew.
-
-## Order of work
-
-1. A `Server` bundle with its own session account, files and background tasks. No visible change.
-2. Bot ids for added servers, with Hermes calls sending the profile name. `Servers` holds every signed-in server and finds the one a chat belongs to.
-3. Push routed per server, payments' Deny included.
-4. Share, Siri, voice and widgets.
-5. Add Server and the combined bot list. Until this ships a second server cannot be added.
+- **One section across servers.** Sections live on each server, so two made separately with the same name show as two.

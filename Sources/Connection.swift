@@ -22,17 +22,19 @@ final class Connection {
     private(set) var crewPush: PluginStatus?
 
     let urlSession: URLSession
+    private let account: String
     private let cookieJar: HTTPCookieStorage
     private var statusTask: Task<Void, Never>?
     private var interfaces: [String]?
 
-    init() {
+    init(account: String = "session") {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
         let cookieJar = configuration.httpCookieStorage ?? HTTPCookieStorage.shared
-        let session = readKeychain(account: "session").flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }
+        let session = readKeychain(account: account).flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }
         restore(session?.cookies ?? [], into: cookieJar)
         self.urlSession = URLSession(configuration: configuration)
+        self.account = account
         self.cookieJar = cookieJar
         self.session = session
         self.state = session == nil ? .signedOut : .connecting
@@ -41,6 +43,7 @@ final class Connection {
 
     init(fixture state: State, server: URL, signInError: HermesError? = nil, crewPush: PluginStatus? = nil) {
         self.urlSession = URLSession(configuration: .ephemeral)
+        self.account = "session"
         self.cookieJar = HTTPCookieStorage.shared
         self.session = state == .signedOut ? nil : StoredSession(server: server, installID: "fixture", cookies: [])
         self.state = state
@@ -98,7 +101,7 @@ final class Connection {
                 StoredCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path, expires: $0.expiresDate, isSecure: $0.isSecure)
             }
             let session = StoredSession(server: server, installID: installID, cookies: cookies)
-            try saveKeychain(JSONEncoder().encode(session), account: "session")
+            try saveKeychain(JSONEncoder().encode(session), account: account)
             self.session = session
             state = .connecting
             startGateway(for: session)
@@ -161,7 +164,7 @@ final class Connection {
         }
         if cookies != session.cookies, self.session == session {
             let updated = StoredSession(server: session.server, installID: session.installID, cookies: cookies)
-            try? saveKeychain(JSONEncoder().encode(updated), account: "session")
+            try? saveKeychain(JSONEncoder().encode(updated), account: account)
             self.session = updated
         }
         return ticket.ticket
@@ -171,7 +174,7 @@ final class Connection {
         statusTask?.cancel()
         if let gateway { Task { await gateway.disconnect() } }
         gateway = nil
-        deleteKeychain(account: "session")
+        deleteKeychain(account: account)
         cookieJar.removeCookies(since: .distantPast)
         session = nil
         signInError = error

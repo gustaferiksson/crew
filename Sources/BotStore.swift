@@ -310,6 +310,32 @@ nonisolated private struct ConfigureMeta<Meta: Encodable & Sendable>: Encodable,
     }
 }
 
+nonisolated struct ServerFiles {
+    let roster: URL
+    let photos: URL
+    let chats: URL
+    let feedsExtensions: Bool
+
+    init(server: String? = nil, support: URL = .applicationSupportDirectory, caches: URL = .cachesDirectory) {
+        let folder = Bundle.main.bundleIdentifier ?? "dev.gustaf.crew"
+        feedsExtensions = server == nil
+        guard let server else {
+            roster = support.appending(path: "bots.json")
+            #if os(iOS)
+            photos = VoiceBot.photoDirectory ?? caches.appending(path: "avatars")
+            #else
+            photos = caches.appending(path: "avatars")
+            #endif
+            chats = caches.appending(path: "\(folder)/transcripts")
+            return
+        }
+
+        roster = support.appending(path: "\(folder)/servers/\(server)/bots.json")
+        photos = caches.appending(path: "\(folder)/servers/\(server)/avatars")
+        chats = caches.appending(path: "\(folder)/servers/\(server)/transcripts")
+    }
+}
+
 @Observable
 final class BotStore {
     private(set) var bots: [Bot]
@@ -327,6 +353,7 @@ final class BotStore {
     private let cacheURL: URL?
     private let photoDirectory: URL?
     private let chatDirectory: URL?
+    private let feedsExtensions: Bool
     private var photoRevisions: [Bot.ID: Int] = [:]
     private var previewPositions: [Bot.ID: ReadPosition] = [:]
     private var quietTails: [Bot.ID: (position: ReadPosition, rows: Int)] = [:]
@@ -349,33 +376,28 @@ final class BotStore {
     private var reloadTask: Task<Void, Never>?
     private var isRosterSaved = false
 
-    init() {
-        let cacheURL = URL.applicationSupportDirectory.appending(path: "bots.json")
+    init(files: ServerFiles = ServerFiles()) {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        let cached = (try? Data(contentsOf: cacheURL)).flatMap { try? decoder.decode([Bot].self, from: $0) }
-        #if os(iOS)
-        let photoDirectory = VoiceBot.photoDirectory ?? URL.cachesDirectory.appending(path: "avatars")
-        #else
-        let photoDirectory = URL.cachesDirectory.appending(path: "avatars")
-        #endif
-        let chatDirectory = URL.cachesDirectory.appending(path: Bundle.main.bundleIdentifier ?? "dev.gustaf.crew").appending(path: "transcripts")
-        self.cacheURL = cacheURL
-        self.photoDirectory = photoDirectory
-        self.chatDirectory = chatDirectory
+        let cached = (try? Data(contentsOf: files.roster)).flatMap { try? decoder.decode([Bot].self, from: $0) }
+        self.cacheURL = files.roster
+        self.photoDirectory = files.photos
+        self.chatDirectory = files.chats
+        self.feedsExtensions = files.feedsExtensions
         self.bots = cached ?? []
         self.statuses = [:]
         self.isLoaded = cached != nil
         self.photos = Dictionary(uniqueKeysWithValues: (cached ?? []).compactMap { bot in
-            (try? Data(contentsOf: photoDirectory.appending(path: bot.id))).flatMap(Self.photo).map { (bot.id, $0) }
+            (try? Data(contentsOf: files.photos.appending(path: bot.id))).flatMap(Self.photo).map { (bot.id, $0) }
         })
-        Task { adopt(await Self.readCachedChats(in: chatDirectory)) }
+        Task { adopt(await Self.readCachedChats(in: files.chats)) }
     }
 
     init(fixture bots: [Bot], statuses: [Bot.ID: BotStatus], photos: [Bot.ID: Image] = [:], chatDirectory: URL? = nil) {
         self.cacheURL = nil
         self.photoDirectory = nil
         self.chatDirectory = chatDirectory
+        self.feedsExtensions = false
         self.bots = bots
         self.statuses = statuses
         self.isLoaded = true
@@ -633,6 +655,7 @@ final class BotStore {
         try? FileManager.default.removeItem(at: cacheURL)
         try? FileManager.default.removeItem(at: photoDirectory)
         #if os(iOS)
+        guard feedsExtensions else { return }
         VoiceBot.cacheURL.map { try? FileManager.default.removeItem(at: $0) }
         WidgetCenter.shared.reloadTimelines(ofKind: PinnedGlance.widgetKind)
         publishToSiri([])
@@ -687,7 +710,7 @@ final class BotStore {
         try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? encoder.encode(bots).write(to: cacheURL, options: .atomic)
         #if os(iOS)
-        guard let voiceURL = VoiceBot.cacheURL else { return }
+        guard feedsExtensions, let voiceURL = VoiceBot.cacheURL else { return }
         let voiceBots = bots.map { bot in
             let look = bot.meta.look(name: bot.name)
             let photo = bot.hasAvatar && bot.meta.imageKind != "shape"

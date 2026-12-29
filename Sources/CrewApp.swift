@@ -7,15 +7,17 @@ struct CrewApp: App {
     #else
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     #endif
-    @State private var connection = Snapshot.requested?.connection ?? Connection()
-    @State private var bots = Snapshot.requested?.bots ?? BotStore()
-    @State private var chats = Snapshot.requested?.chats ?? ChatSessions()
+    @State private var server = Server(
+        connection: Snapshot.requested?.connection ?? Connection(),
+        bots: Snapshot.requested?.bots ?? BotStore(),
+        chats: Snapshot.requested?.chats ?? ChatSessions(),
+        groups: [.groupChat, .groupChatPaused, .groupChatContext, .groupChatRoutine, .groupChatReply, .groupChatReplyPinned, .groupChatFiles, .groupWelcome, .groupInspector, .groupInspectorMembers, .sidebarCompact].contains(Snapshot.requested) ? GroupStore(fixture: [Snapshot.fixtureRoom]) : [.inspectorRooms, .inspectorRoutines, .editRoutine, .sidebarRooms].contains(Snapshot.requested) ? GroupStore(fixture: [Snapshot.fixtureRoom, Snapshot.fixtureRoomPair]) : GroupStore()
+    )
     @State private var drafts = Snapshot.requested?.drafts ?? .shared
     @State private var dismissedDeliveries = Snapshot.requested == nil ? DismissedDeliveries() : DismissedDeliveries(fileURL: nil)
     @State private var pins = Snapshot.requested == nil ? ChatPins.shared : ChatPins(fixture: Snapshot.requested == .chatA2UIPinnedSheet ? ["default": ChatPins.Pin(seen: ChatPins.Seen(fingerprint: "", finishedAt: .distantFuture), pinned: "party-list")] : [:])
     @State private var cardState = Snapshot.requested == nil ? CardState.shared : UserDefaults.standard.string(forKey: "cardsFile").map { CardState(fileURL: URL.temporaryDirectory.appending(path: $0)) } ?? (Snapshot.requested == .chatA2UISaved ? ChatFixture.savedCards() : CardState(fileURL: nil))
     @State private var cardTimers = Snapshot.requested == nil ? CardTimers.shared : Snapshot.requested == .chatA2UITimer ? ChatFixture.timerStates() : CardTimers(fileURL: nil)
-    @State private var groups = [.groupChat, .groupChatPaused, .groupChatContext, .groupChatRoutine, .groupChatReply, .groupChatReplyPinned, .groupChatFiles, .groupWelcome, .groupInspector, .groupInspectorMembers, .sidebarCompact].contains(Snapshot.requested) ? GroupStore(fixture: [Snapshot.fixtureRoom]) : [.inspectorRooms, .inspectorRoutines, .editRoutine, .sidebarRooms].contains(Snapshot.requested) ? GroupStore(fixture: [Snapshot.fixtureRoom, Snapshot.fixtureRoomPair]) : GroupStore()
     @State private var roomLayout = Snapshot.requested == nil ? RoomLayout.shared : RoomLayout(fixture: Snapshot.requested?.roomLayout ?? [:])
     @State private var scenes = Scenes()
     #if os(iOS)
@@ -40,7 +42,7 @@ struct CrewApp: App {
                 UpdateMenuItems(updater: appDelegate.updater)
             }
             CommandGroup(replacing: .newItem) {
-                NewChatCommands(connection: connection, groups: groups, scenes: scenes)
+                NewChatCommands(connection: server.connection, groups: server.groups, scenes: scenes)
                 Divider()
                 OpenChatWindowCommand()
             }
@@ -73,16 +75,16 @@ struct CrewApp: App {
 
     private func crewEnvironment(_ content: some View) -> some View {
         content
-            .modifier(AppTasks(scenePhase: scenePhase))
-            .environment(connection)
-            .environment(bots)
-            .environment(chats)
+            .modifier(AppTasks(server: server, scenePhase: scenePhase))
+            .environment(server.connection)
+            .environment(server.bots)
+            .environment(server.chats)
+            .environment(server.groups)
             .environment(drafts)
             .environment(pins)
             .environment(dismissedDeliveries)
             .environment(cardState)
             .environment(cardTimers)
-            .environment(groups)
             .environment(roomLayout)
             .environment(scenes)
             .environment(appDelegate.push)

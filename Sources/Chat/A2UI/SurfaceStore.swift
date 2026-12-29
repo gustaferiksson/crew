@@ -21,6 +21,13 @@ final class SurfaceStore {
         case failed(String)
     }
 
+    private struct Parsed {
+        let messages: [String: [OrderedJSON.JSONValue]]
+        let created: [String]
+        let updated: [String]
+        let hash: String
+    }
+
     private(set) var blocks: [String: Block] = [:]
     private(set) var owners: [String: String] = [:]
     private(set) var choices: [String: String] = [:]
@@ -37,6 +44,8 @@ final class SurfaceStore {
         }
         return processor
     }()
+    @ObservationIgnored private(set) var sources: [String: [String]] = [:]
+    @ObservationIgnored private var parsed: [String: Parsed] = [:]
     @ObservationIgnored private var replyBlocks: [String: [String]] = [:]
     @ObservationIgnored private var previews: [String: (healed: String, processor: MessageProcessor)] = [:]
     @ObservationIgnored private var fingerprints: [String: String] = [:]
@@ -45,7 +54,12 @@ final class SurfaceStore {
     @ObservationIgnored private var watches: [String: AnyCancellable] = [:]
     @ObservationIgnored private var isApplying = false
 
-    func sync(_ transcript: Transcript) {
+    func sync(_ transcript: Transcript, pinned: [ChatPins.PinnedCard] = []) {
+        let replies = transcript.turns.filter { $0.status != .streaming && $0.reply.contains("a2ui") }.map { (turn: $0, blocks: read($0.reply)) }
+        var known = Set<String>()
+        let loaded = replies.flatMap(\.blocks).filter { known.insert($0).inserted }
+        while !replay(loaded, pinned: pinned) {}
+
         var choices: [String: String] = [:]
         var cards: [ChatPins.Card] = []
         var cardTurns: [String: Turn.ID] = [:]
@@ -53,8 +67,9 @@ final class SurfaceStore {
             if let action = turn.hiddenText.flatMap(SentAction.init(text:)) {
                 choices[action.surfaceId] = action.sourceComponentId
             }
-            guard turn.status != .streaming, turn.reply.contains("a2ui") else { continue }
-            for source in replyBlocks[turn.reply] ?? read(turn.reply) {
+        }
+        for (turn, sources) in replies {
+            for source in sources {
                 guard case .surfaces(let ids, _, _) = blocks[source] else { continue }
                 cards += ids.filter { processor.surfaceGroupModel[$0]?.isInline != true }
                     .map { ChatPins.Card(surface: $0, source: source, finishedAt: turn.finishedAt ?? turn.startedAt) }
@@ -66,7 +81,7 @@ final class SurfaceStore {
         if choices != self.choices { self.choices = choices }
         if cardTurns != self.cardTurns { self.cardTurns = cardTurns }
         if cards.last != newest { newest = cards.last }
-        let present = Set(cards.map(\.surface))
+        let present = Set(cards.map(\.surface)).union(pinned.filter { $0.isKept && processor.surfaceGroupModel[$0.surface]?.isInline == false }.map(\.surface))
         if present != self.present { self.present = present }
         let isBusy = transcript.turns.last?.status == .streaming
         if isBusy != self.isBusy { self.isBusy = isBusy }
@@ -87,55 +102,110 @@ final class SurfaceStore {
     }
 
     private func read(_ reply: String) -> [String] {
+        if let known = replyBlocks[reply] { return known }
         let sources = markdownBlocks(from: a2uiFenced(reply))
             .filter { $0.kind == .code(language: "a2ui") }
             .map { String($0.content.characters).trimmingCharacters(in: .newlines) }
-        for source in sources where blocks[source] == nil {
-            blocks[source] = ingest(source)
-        }
         replyBlocks[reply] = sources
         return sources
     }
 
-    private func ingest(_ source: String) -> Block {
-        guard source.utf8.count <= blockLimit else { return .failed(String(localized: "It's larger than 64 KB.")) }
+    private func parse(_ source: String) -> Parsed? {
+        if case .failed = blocks[source] { return nil }
+        if let known = parsed[source] { return known }
+        guard source.utf8.count <= blockLimit else {
+            blocks[source] = .failed(String(localized: "It's larger than 64 KB."))
+            return nil
+        }
         guard let payload = try? JSONDecoder().decode(OrderedJSON.JSONValue.self, from: Data(source.utf8)) else {
-            return .failed(String(localized: "It isn't valid JSON."))
-        }
-        let messages = payload.arrayValue ?? [payload]
-        let created = messages.compactMap { $0["createSurface"]?["surfaceId"]?.stringValue }
-        let updated = messages.compactMap { ($0["updateComponents"] ?? $0["updateDataModel"])?["surfaceId"]?.stringValue }
-            .filter { !created.contains($0) }
-            .reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-        if created.isEmpty, !updated.isEmpty, updated.allSatisfy({ processor.surfaceGroupModel[$0] == nil }) { return .lost }
-        let revised = created.filter { processor.surfaceGroupModel[$0] != nil }
-        let hash = SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
-        let botPaths = messages.compactMap { message in
-            message["updateDataModel"].flatMap { update in update["surfaceId"]?.stringValue.map { (surface: $0, path: update["path"]?.stringValue ?? "/") } }
-        }
-        for id in updated where botPaths.contains(where: { $0.surface == id }) {
-            updateHashes[id, default: []].append(hash)
-            guard let saved, let fingerprint = fingerprints[id] else { continue }
-            saved.state.botUpdated(botPaths.filter { $0.surface == id }.map(\.path), with: hash, on: fingerprint, in: saved.chat)
+            blocks[source] = .failed(String(localized: "It isn't valid JSON."))
+            return nil
         }
 
+        let all = (payload.arrayValue ?? [payload]).map { message in
+            (surface: ["createSurface", "updateComponents", "updateDataModel", "deleteSurface"].compactMap { message[$0]?["surfaceId"]?.stringValue }.first, message: message)
+        }
+        let messages = all.compactMap { entry in entry.surface.map { (surface: $0, message: entry.message) } }
+        if messages.count < all.count || all.isEmpty {
+            do {
+                try processor.processMessages(.array(all.filter { $0.surface == nil }.map(\.message)))
+            } catch {
+                blocks[source] = .failed(String(describing: error))
+                return nil
+            }
+        }
+
+        let created = messages.filter { $0.message["createSurface"] != nil }.map(\.surface)
+        let updated = messages.filter { ($0.message["updateComponents"] ?? $0.message["updateDataModel"]) != nil && !created.contains($0.surface) }.map(\.surface)
+        let block = Parsed(
+            messages: Dictionary(grouping: messages, by: \.surface).mapValues { $0.map(\.message) },
+            created: created,
+            updated: updated.reduce(into: []) { if !$0.contains($1) { $0.append($1) } },
+            hash: SHA256.hash(data: Data(source.utf8)).map { String(format: "%02x", $0) }.joined()
+        )
+        parsed[source] = block
+        return block
+    }
+
+    private func replay(_ loaded: [String], pinned: [ChatPins.PinnedCard]) -> Bool {
+        var timelines: [String: [String]] = [:]
+        for card in pinned {
+            let older = (card.blocks ?? []).filter { !loaded.contains($0) && parse($0) != nil }
+            if let first = older.first, first == card.blocks?.first { timelines[card.surface] = older }
+        }
+        for source in loaded {
+            guard let block = parse(source) else { continue }
+            let isLost = block.created.isEmpty && !block.updated.isEmpty && block.updated.allSatisfy { timelines[$0] == nil }
+            let shown = isLost ? Block.lost : .surfaces(created: block.created, revised: block.created.filter { timelines[$0] != nil }, updated: block.updated)
+            if blocks[source] != shown { blocks[source] = shown }
+            for id in block.messages.keys {
+                if block.created.contains(id) {
+                    timelines[id] = [source]
+                } else {
+                    timelines[id]?.append(source)
+                }
+            }
+        }
+        return timelines.allSatisfy { id, timeline in sources[id] == timeline || apply(timeline, to: id) }
+    }
+
+    private func apply(_ timeline: [String], to id: String) -> Bool {
+        let applied = sources[id] ?? []
+        let isContinuation = !applied.isEmpty && timeline.starts(with: applied)
+        let lastSeen = applied.last.flatMap(timeline.lastIndex) ?? -1
         isApplying = true
         defer { isApplying = false }
-        do {
-            for id in revised {
-                try processor.processMessages(["version": "v0.9", "deleteSurface": ["surfaceId": .string(id)]])
+
+        if !isContinuation {
+            if processor.surfaceGroupModel[id] != nil {
+                try? processor.processMessages(["version": "v0.9", "deleteSurface": ["surfaceId": .string(id)]])
             }
-            try processor.processMessages(payload)
-        } catch {
-            return .failed(String(describing: error))
-        }
-        for id in created {
-            owners[id] = source
-            fingerprints[id] = id + ":" + hash
+            sources[id] = []
             updateHashes[id] = []
-            watch(id)
         }
-        return .surfaces(created: created, revised: revised, updated: updated)
+        for (index, source) in timeline.enumerated().dropFirst(isContinuation ? applied.count : 0) {
+            guard let block = parse(source), let messages = block.messages[id] else { continue }
+            do {
+                try processor.processMessages(.array(messages))
+            } catch {
+                blocks[source] = .failed(String(describing: error))
+                sources[id] = nil
+                return false
+            }
+            sources[id]?.append(source)
+            if index == 0 {
+                owners[id] = source
+                fingerprints[id] = id + ":" + block.hash
+                watch(id)
+                continue
+            }
+            let paths = messages.compactMap { $0["updateDataModel"] }.map { $0["path"]?.stringValue ?? "/" }
+            guard !paths.isEmpty else { continue }
+            updateHashes[id, default: []].append(block.hash)
+            guard let saved, let fingerprint = fingerprints[id] else { continue }
+            saved.state.botUpdated(index < lastSeen ? [] : paths, with: block.hash, on: fingerprint, in: saved.chat)
+        }
+        return true
     }
 
     private func watch(_ id: String) {

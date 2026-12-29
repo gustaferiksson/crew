@@ -24,6 +24,7 @@ The pinned card (`docs/flows/pinned-card.md`) keeps a bot's newest card one tap 
 - **Medium and large:** not in this slice. Reminders' medium and large widgets list the items, and for a shopping list the items are the glance; that needs the rows in the glance and is a follow-up (`systemMedium`).
 - **StandBy and iPad:** `systemSmall` covers StandBy; the same families work on iPad.
 - **Tap:** every family carries `widgetURL(crew://chat/<bot>)`, the deep link the voice Live Activity already uses (`PushRoute(url:)`), so the bot's chat opens with the pinned chip above the composer; one more tap shows the live card. Opening the card's sheet straight from the widget needs a new route that presents it on arrival; a follow-up, since the chat is the card's home (Reminders opens the list, Notes the note). Accessibility: the widget's label is "<title>, <bot>, 2 of 6 done" (the chip's wording).
+- **Several pins (2026-12-29):** one card per bot, the newest pin whose chip shows in the chat; unpinning it moves the widget to the next one.
 - **In Crew:** nothing changes. The chip, its sheet and the transcript card stay as they are; the widget is a read-only mirror.
 - **Bot list, push, inspector:** unchanged; the widget adds no notification and no badge.
 - **Mac:** not in this slice. `CrewWidgets` is an iOS-only extension, and a macOS widget needs a macOS widget extension target, the App Group on the Mac app (not in `Crew-macOS.entitlements`) and a new Developer ID provisioning profile in the portal. Recorded as a follow-up, not built.

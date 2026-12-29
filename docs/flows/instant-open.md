@@ -45,7 +45,7 @@ Two pull requests, the second stacked on the first.
 - The rebuild from the loaded rows stays on the main thread as before; a refetch now rebuilds 100 rows plus the pages the reader loaded, instead of 500.
 - The prefetch cache holds exactly the latest page, so the seeded transcript and the first page are the same rows. A seeded chat shows no progress row until it has attached.
 - `ConversationTranscript` (other conversations) and group rooms keep their own loading.
-- Known: a pinned card older than the loaded pages hides its chip until its page is loaded.
+- Known: a card that pinned itself and is older than the loaded pages hides its chip until its page is loaded; cards pinned by hand carry their own blocks and always show.
 
 ## Surfaces and directions
 

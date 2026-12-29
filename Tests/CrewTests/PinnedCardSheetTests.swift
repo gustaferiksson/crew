@@ -9,13 +9,14 @@ import Testing
 
 private struct ShowPinnedCard: View {
     let model: MenuModel
-    @FocusedBinding(\.showsPinnedCard) private var isPresented
+    @FocusedValue(\.pinnedCards) private var cards
+    @FocusedBinding(\.shownPinnedCard) private var shown
 
     var body: some View {
         Color.clear
             .frame(height: 0)
-            .onChange(of: isPresented == nil, initial: true) { model.canShow = isPresented != nil }
-            .onChange(of: model.shows) { isPresented = true }
+            .onChange(of: cards, initial: true) { model.canShow = cards?.isEmpty == false }
+            .onChange(of: model.shows) { shown = cards?.first?.id }
     }
 }
 
@@ -62,7 +63,7 @@ private let partyList = """
 
     private func host(width: CGFloat, presentation: ChatPresentation = ChatPresentation(), model: MenuModel = MenuModel()) -> KeyWindow {
         let pins = ChatPins(fileURL: nil)
-        pins.pin("party-list", in: "crew-test")
+        pins.pin("party-list", blocks: [partyList], in: "crew-test")
         let window = KeyWindow(size: NSSize(width: width, height: 900), styleMask: [.titled, .resizable])
         window.isRestorable = false
         window.contentViewController = NSHostingController(rootView: PinnedChat(transcript: transcript, presentation: presentation, model: model).environment(BotStore(fixture: [], statuses: [:])).environment(pins))

@@ -35,12 +35,26 @@ struct InspectorCommand: View {
 }
 
 struct PinnedCardCommand: View {
-    @FocusedBinding(\.showsPinnedCard) private var isPresented
+    @FocusedValue(\.pinnedCards) private var cards
+    @FocusedBinding(\.shownPinnedCard) private var shown
 
     var body: some View {
-        Button("Show Pinned Card") { isPresented = true }
-            .disabled(isPresented == nil)
+        if let cards, cards.count > 1 {
+            Menu("Show Pinned Card") {
+                ForEach(cards) { card in
+                    Button(card.title) { shown = card.id }
+                }
+            }
+        } else {
+            Button("Show Pinned Card") { shown = cards?.first?.id }
+                .disabled(cards?.isEmpty != false)
+        }
     }
+}
+
+struct PinnedCardItem: Identifiable, Equatable {
+    let id: String
+    let title: String
 }
 
 struct ActiveNowCommand: View {
@@ -57,7 +71,8 @@ struct ActiveNowCommand: View {
 
 extension FocusedValues {
     @Entry var inspector: Binding<Bool>?
-    @Entry var showsPinnedCard: Binding<Bool>?
+    @Entry var pinnedCards: [PinnedCardItem]?
+    @Entry var shownPinnedCard: Binding<String?>?
     @Entry var showsActiveOnly: Binding<Bool>?
 }
 #endif

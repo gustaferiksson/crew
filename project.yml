@@ -295,6 +295,7 @@ targets:
       - Sources/Chat/A2UI/SurfaceStore.swift
       - Sources/Chat/A2UI/SurfaceBlock.swift
       - Sources/Chat/A2UI/PinnedCard.swift
+      - Sources/Chat/A2UI/PinnedCardRow.swift
       - Sources/Chat/A2UI/SurfaceModel+Inline.swift
       - Sources/Chat/A2UI/CardPreview.swift
       - Sources/Chat/A2UI/CrewCatalog.swift

@@ -9,7 +9,7 @@ final class CardExpandUITests: XCTestCase {
         app.launchArguments = ["-snapshot", "chat-a2ui-pinned", "-server", "hermes.example.com", "-username", "gustaf"]
         app.launch()
 
-        let preview = app.scrollViews.buttons[title].firstMatch
+        let preview = app.scrollViews.buttons.matching(NSPredicate(format: "label == %@ AND value != %@", title, "Pinned card")).firstMatch
         XCTAssertTrue(preview.waitForExistence(timeout: 30), "the newest card's preview is missing:\n\(app.debugDescription)")
         let inline = app.scrollViews.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", item)).firstMatch
         XCTAssertFalse(inline.exists, "the card starts collapsed")

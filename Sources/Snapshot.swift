@@ -72,6 +72,7 @@ enum Snapshot: String {
     case chatA2UICarouselStates = "chat-a2ui-carousel-states"
     case chatA2UIPinned = "chat-a2ui-pinned"
     case chatA2UIPinnedSheet = "chat-a2ui-pinned-sheet"
+    case chatA2UIPinnedSeveral = "chat-a2ui-pinned-several"
     case chatA2UIExpanded = "chat-a2ui-expanded"
     case chatA2UIProducts = "chat-a2ui-products"
     case chatA2UIUpdates = "chat-a2ui-updates"

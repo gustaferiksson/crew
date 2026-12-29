@@ -131,14 +131,11 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
     @State private var focusPages: (focus: UUID, count: Int)?
     @State private var responses: [SensoryFeedback] = []
     @State private var openedCard: OpenedCard?
-    #if os(iOS)
-    @State private var chipFrame = CGRect.zero
-    #endif
     @State private var expandedCards: Set<String>
     #if os(macOS)
     @State private var cardWidths: [String: CGFloat] = [:]
     #endif
-    @State private var unpins = 0
+    @State private var pinTaps = 0
     @State private var isOnScreen = false
     @State private var liveTurn: Turn.ID?
     @State private var transcriptTaps = 0
@@ -227,22 +224,25 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         return -min(max(0, -(dragTravel + trackpadTravel)) / 3, timestampWidth)
     }
 
-    private var pinnedCard: String? {
-        guard let pinKey, request == nil, paymentNotice == nil, shopOffer == nil, let id = pins.pinned(in: pinKey), surfaces.present.contains(id) else { return nil }
-        return id
-    }
-
-    private var showsPinnedCard: Binding<Bool> {
-        Binding(get: { openedCard != nil && openedCard?.id == pinnedCard }, set: { openedCard = $0 ? pinnedCard.map { OpenedCard(id: $0, anchor: openedCard?.anchor) } : nil })
+    private var pinnedCards: [ChatPins.PinnedCard] {
+        guard let pinKey, request == nil, paymentNotice == nil, shopOffer == nil else { return [] }
+        return pins.cards(in: pinKey).filter { surfaces.present.contains($0.surface) }
     }
 
     @ViewBuilder private var cardSheet: some View {
         if let id = openedCard?.id {
-            PinnedCardContent(surfaces: surfaces, id: id, fallbackTitle: cardFallbackTitle, isPinned: pinKey.map { pins.pinned(in: $0) == id }) {
-                guard let pinKey else { return }
-                unpins += 1
-                pins.pin(pins.pinned(in: pinKey) == id ? nil : id, in: pinKey)
-            }
+            let pinned = pinKey.flatMap { pins.cards(in: $0).first { $0.surface == id } }
+            PinnedCardContent(surfaces: surfaces, id: id, fallbackTitle: cardFallbackTitle, pinned: pinned, togglePin: pinKey == nil ? nil : { setPinned(pinned?.isKept != true, id) })
+        }
+    }
+
+    private func setPinned(_ isPinned: Bool, _ id: String) {
+        guard let pinKey else { return }
+        pinTaps += 1
+        if isPinned {
+            pins.pin(id, blocks: surfaces.sources[id] ?? [], in: pinKey)
+        } else {
+            pins.unpin(id, in: pinKey)
         }
     }
 
@@ -263,24 +263,27 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         .onChange(of: surfaces.present) {
             if let openedCard, !surfaces.present.contains(openedCard.id) { self.openedCard = nil }
         }
-        .onChange(of: openedCard) {
+        .onChange(of: openedCard?.id) {
             if openedCard != nil { isComposerFocused = false }
         }
         .onChange(of: request?.id) {
             if request != nil { openedCard = nil }
         }
-        .onChange(of: pinnedCard, initial: true) {
-            if presentation.showsPinnedCard, let pinnedCard { openedCard = OpenedCard(id: pinnedCard, anchor: nil) }
+        .onChange(of: pinnedCards.first?.surface, initial: true) { _, id in
+            if presentation.showsPinnedCard, let id { openedCard = OpenedCard(id: id, anchor: .zero) }
         }
         #if os(iOS)
-        .popover(isPresented: Binding(get: { openedCard != nil }, set: { if !$0 { openedCard = nil } }), attachmentAnchor: .rect(.rect(openedCard?.anchor ?? chipFrame))) {
+        .popover(isPresented: Binding(get: { openedCard != nil }, set: { if !$0 { openedCard = nil } }), attachmentAnchor: .rect(.rect(openedCard?.anchor ?? .zero))) {
             cardSheet
         }
         #else
         .sheet(isPresented: Binding(get: { openedCard != nil }, set: { if !$0 { openedCard = nil } })) {
             cardSheet
         }
-        .focusedSceneValue(\.showsPinnedCard, pinnedCard == nil ? nil : showsPinnedCard)
+        .focusedSceneValue(\.pinnedCards, pinnedCards.map { card in
+            PinnedCardItem(id: card.surface, title: CardSummary(surfaces.processor.surfaceGroupModel[card.surface]?.rootNode).title ?? cardFallbackTitle)
+        })
+        .focusedSceneValue(\.shownPinnedCard, Binding(get: { openedCard?.id }, set: { openedCard = $0.map { OpenedCard(id: $0, anchor: .zero) } }))
         #endif
         .coordinateSpace(.named(chatSpace))
         .sheet(isPresented: $isReviewingApproval) {
@@ -406,7 +409,8 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         .onChange(of: transcript.turns.map(\.status), initial: true) { old, new in
             surfaces.send = actions.sendHidden
             if let cardState, let pinKey { surfaces.saved = (cardState, pinKey) }
-            withTransaction(.cardUpdate(from: old, to: new, reducingMotion: reduceMotion)) { surfaces.sync(transcript) }
+            withTransaction(.cardUpdate(from: old, to: new, reducingMotion: reduceMotion)) { surfaces.sync(transcript, pinned: pinKey.map(pins.cards) ?? []) }
+            if let pinKey { pins.record(surfaces.sources, in: pinKey) }
         }
         .onChange(of: surfaces.newest, initial: true) {
             guard let pinKey, let newest = surfaces.newest else { return }
@@ -414,7 +418,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         }
         #if os(iOS)
         .background {
-            if let pinKey, let id = pins.pinned(in: pinKey), surfaces.present.contains(id), let model = surfaces.processor.surfaceGroupModel[id] {
+            if let pinKey, let card = pins.cards(in: pinKey).first(where: { surfaces.present.contains($0.surface) }), let model = surfaces.processor.surfaceGroupModel[card.surface] {
                 PinnedGlanceReporter(model: model, chat: pinKey)
             }
         }
@@ -603,23 +607,14 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
                         #else
                         .padding(.horizontal, 16)
                         #endif
-                } else if let pinKey, let pinnedCard, let model = surfaces.processor.surfaceGroupModel[pinnedCard] {
-                    PinnedCardChip(model: model, fallbackTitle: cardFallbackTitle) {
-                        showsPinnedCard.wrappedValue = true
-                    } unpin: {
-                        unpins += 1
-                        pins.pin(nil, in: pinKey)
-                    }
+                } else if !pinnedCards.isEmpty {
                     #if os(iOS)
-                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(chatSpace)) } action: { chipFrame = $0 }
-                    #endif
-                    .transition(.scale(0.5, anchor: .leading).combined(with: .opacity))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    #if os(iOS)
-                    .padding(.horizontal, isComposerFocused ? 16 : 28)
+                    let margin: CGFloat = isComposerFocused ? 16 : 28
                     #else
-                    .padding(.horizontal, 16)
+                    let margin: CGFloat = 16
                     #endif
+                    PinnedCardRow(surfaces: surfaces, cards: pinnedCards, fallbackTitle: cardFallbackTitle, margin: margin, openedCard: $openedCard) { setPinned(true, $0) } unpin: { setPinned(false, $0) }
+                        .transition(.scale(0.5, anchor: .leading).combined(with: .opacity))
                 }
                 #if os(iOS)
                 if let voice = VoiceMessage.shared.attributes, voice.bot.id == botID {
@@ -636,14 +631,14 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
             }
         }
         .animation(.smooth, value: request?.id)
-        .animation(.smooth, value: pinnedCard)
+        .animation(.smooth, value: pinnedCards.map(\.surface))
         .animation(.smooth, value: teammates)
         .animation(.smooth, value: teammatesAreStale)
         .animation(.smooth, value: draft.reply)
         .onChange(of: draft.reply?.messageID) { _, id in
             if id != nil { isComposerFocused = true }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: unpins)
+        .sensoryFeedback(.impact(weight: .light), trigger: pinTaps)
         .sensoryFeedback(.warning, trigger: request?.id) { _, id in id != nil }
         .sensoryFeedback(.selection, trigger: models?.current) { previous, _ in previous != nil }
         .sensoryFeedback(trigger: responses) { _, responses in responses.last }

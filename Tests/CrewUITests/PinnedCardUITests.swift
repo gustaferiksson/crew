@@ -37,6 +37,9 @@ final class PinnedCardUITests: XCTestCase {
 
         button.tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
+        sheet.buttons["Keep Pinned"].tap()
+        XCTAssertTrue(sheet.buttons["Unpin"].waitForExistence(timeout: 5), "a kept card offers Unpin")
+        XCTAssertTrue(button.exists, "Keep Pinned leaves the chip")
         sheet.buttons["Unpin"].tap()
         XCTAssertTrue(sheet.buttons["Pin"].waitForExistence(timeout: 5), "Unpin in the sheet keeps it open")
         XCTAssertTrue(button.waitForNonExistence(timeout: 5), "Unpin in the sheet removes the chip at once")
@@ -44,7 +47,7 @@ final class PinnedCardUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForNonExistence(timeout: 5))
         XCTAssertTrue(button.waitForNonExistence(timeout: 5), "the chip goes once its card is unpinned")
 
-        let preview = app.scrollViews.buttons[title].firstMatch
+        let preview = app.scrollViews.buttons.matching(NSPredicate(format: "label == %@ AND value != %@", title, "Pinned card")).firstMatch
         XCTAssertTrue(preview.exists, "the transcript shows the card as a compact preview:\n\(app.debugDescription)")
         preview.tap()
         XCTAssertTrue(sheet.waitForExistence(timeout: 5), "the preview opens the same card sheet")
@@ -82,6 +85,17 @@ final class PinnedCardUITests: XCTestCase {
         XCTAssertTrue(sheet.waitForExistence(timeout: 5))
         let other = app.buttons.matching(NSPredicate(format: "label == %@", "More slippers")).firstMatch
         other.tap()
-        XCTAssertTrue(app.navigationBars["More slippers"].waitForExistence(timeout: 5), "tapping another preview under the medium sheet swaps to that card")
+        let otherSheet = app.navigationBars["More slippers"]
+        XCTAssertTrue(otherSheet.waitForExistence(timeout: 5), "tapping another preview under the medium sheet swaps to that card")
+
+        otherSheet.buttons["Pin"].tap()
+        let otherChip = app.buttons.matching(NSPredicate(format: "label == %@ AND value == %@", "More slippers", "Pinned card")).firstMatch
+        XCTAssertTrue(otherChip.waitForExistence(timeout: 5), "a second card pins next to the first")
+        XCTAssertTrue(button.exists, "pinning another card keeps the first one")
+        XCTAssertGreaterThan(button.frame.minX, otherChip.frame.maxX, "the newest pin comes first")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(otherSheet.waitForNonExistence(timeout: 5))
+        button.tap()
+        XCTAssertTrue(sheet.waitForExistence(timeout: 5), "each chip opens its own card")
     }
 }

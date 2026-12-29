@@ -13,7 +13,7 @@ Apple's pattern: Messages draws an app message (Apple Pay, Fitness, a game, a po
   - an optional trailing 44 pt thumbnail: the Header `image` (https, through `CachedImage`), rounded like the tile.
 - **Shape:** the same glass card as before (`.regular` glass behind the content, 28 pt corners, 560 pt max width, leading), 12 pt padding (10 pt on the Mac), so it reads as the card in its closed state and keeps the transcript's rhythm. Light and dark come from the glass and semantic colours.
 - **Tap:** opens the card sheet for that surface id (on the Mac a click expands the card in place instead). The whole preview is one button (`.plain` style): VoiceOver reads the title, the summary as its value, and "Shows the card" as its hint.
-- **Context menu:** Expand Card / Collapse Card, then Pin Card / Unpin Card.
+- **Context menu:** Expand Card / Collapse Card, then Pin Card / Unpin Card; a card that pinned itself shows Keep Pinned and Unpin Card.
 - **While a turn runs:** the preview stays tappable; the card inside the sheet is disabled while a turn runs, as before.
 - **Card updates (`docs/flows/card-updates.md`):** unchanged rules. The "Updated" caption sits under the newest preview; older turns keep their one-line "updated below" pointer; update-only replies keep "Updated <title>". The preview reflects the live surface, so an update-only change of title or subtitle shows in it.
 - **Streaming (progressive cards, #240):** the half-written card shows as this compact preview, titled from the partial surface (`CardSummary` of the preview model), dimmed and not tappable until the reply finishes, when the finished card's preview takes its place.
@@ -67,7 +67,7 @@ Why in place: the HIG says popovers are for "small amounts of information" and "
 
 ## The card sheet
 
-- **One open card per chat**, owned by `ChatView` (the screen container, per PLAN's presentation rule): `openedCard` (id plus anchor frame) is set by any transcript preview (with its frame) and by the pinned chip above the composer (no anchor: the popover follows the chip's current frame, `docs/flows/pinned-card.md`). One `.popover` with `.presentationCompactAdaptation(.sheet)`, so at most one card is open. While a card is open, a tap on another preview or on the chip changes only the card id and keeps the current anchor:
+- **One open card per chat**, owned by `ChatView` (the screen container, per PLAN's presentation rule): `openedCard` (id plus anchor frame) is set by any transcript preview (with its frame) and by the pinned chip above the composer (the popover follows that chip's current frame, `docs/flows/pinned-card.md`). One `.popover` with `.presentationCompactAdaptation(.sheet)`, so at most one card is open. While a card is open, a tap on another preview or on the chip changes only the card id and keeps the current anchor:
   - iPhone: medium and large detents, background interaction up to medium, as the pinned-card sheet today.
   - iPad: a popover anchored on the tapped preview (440 pt wide, at most 560 pt tall, the card scrolling inside), the pinned card's popover (user, 2026-11-01: the pinned behaviour is "perfect", and a modal sheet would block asking follow-ups). Tapping into the composer or elsewhere closes it; Escape closes it.
   - Mac: no sheet or popover; the card expands in place ("The Mac" below).

@@ -18,7 +18,8 @@ nonisolated let chatSpace = "chat"
 
 struct OpenedCard: Equatable {
     let id: String
-    let anchor: CGRect?
+    var anchor: CGRect
+    var chip: String?
 }
 
 struct CardSummary {
@@ -56,9 +57,12 @@ struct CardSummary {
 struct PinnedCardChip: View {
     @ObservedObject var model: SurfaceViewModel
     let fallbackTitle: String
-    let open: () -> Void
+    let isKept: Bool
+    @Binding var openedCard: OpenedCard?
+    let keep: () -> Void
     let unpin: () -> Void
 
+    @State private var frame = CGRect.zero
     @ScaledMetric private var tile: CGFloat = 24
     #if os(iOS)
     @ScaledMetric private var height: CGFloat = 36
@@ -69,7 +73,9 @@ struct PinnedCardChip: View {
     var body: some View {
         let summary = CardSummary(model.rootNode)
         HStack(spacing: 0) {
-            Button(action: open) {
+            Button {
+                openedCard = OpenedCard(id: model.surfaceID, anchor: openedCard?.anchor ?? frame, chip: openedCard == nil ? model.surfaceID : openedCard?.chip)
+            } label: {
                 HStack(spacing: 8) {
                     Image(systemName: summary.symbol)
                         .font(.caption.weight(.semibold))
@@ -111,7 +117,16 @@ struct PinnedCardChip: View {
         .buttonStyle(.plain)
         .background { Color.clear.glassEffect(.regular.interactive(), in: .capsule) }
         .contentShape(.capsule)
-        .contextMenu { Button("Unpin", systemImage: "pin.slash", action: unpin) }
+        .contextMenu {
+            if !isKept {
+                Button("Keep Pinned", systemImage: "pin", action: keep)
+            }
+            Button("Unpin", systemImage: "pin.slash", action: unpin)
+        }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(chatSpace)) } action: {
+            frame = $0
+            if openedCard?.chip == model.surfaceID { openedCard?.anchor = $0 }
+        }
     }
 }
 
@@ -119,8 +134,8 @@ struct PinnedCardContent: View {
     let surfaces: SurfaceStore
     let id: String
     let fallbackTitle: String
-    let isPinned: Bool?
-    let togglePin: () -> Void
+    let pinned: ChatPins.PinnedCard?
+    let togglePin: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
     #if os(macOS)
@@ -138,9 +153,9 @@ struct PinnedCardContent: View {
                         ToolbarItem(placement: .cancellationAction) {
                             Button(role: .close) { dismiss() }
                         }
-                        if let isPinned {
+                        if let togglePin {
                             ToolbarItem(placement: .primaryAction) {
-                                pinButton(isPinned)
+                                pinButton(togglePin)
                             }
                         }
                     }
@@ -158,9 +173,9 @@ struct PinnedCardContent: View {
                 .frame(maxHeight: 640)
                 .fixedSize(horizontal: false, vertical: true)
                 .toolbar {
-                    if let isPinned {
+                    if let togglePin {
                         ToolbarItem(placement: .destructiveAction) {
-                            pinButton(isPinned)
+                            pinButton(togglePin)
                         }
                     }
                     ToolbarItem(placement: .cancellationAction) {
@@ -171,8 +186,8 @@ struct PinnedCardContent: View {
         #endif
     }
 
-    private func pinButton(_ isPinned: Bool) -> some View {
-        Button(isPinned ? "Unpin" : "Pin", systemImage: isPinned ? "pin.slash" : "pin", action: togglePin)
+    private func pinButton(_ togglePin: @escaping () -> Void) -> some View {
+        Button(pinned == nil ? "Pin" : pinned?.isKept == true ? "Unpin" : "Keep Pinned", systemImage: pinned?.isKept == true ? "pin.slash" : "pin", action: togglePin)
     }
 
     private func card(_ model: SurfaceViewModel) -> some View {

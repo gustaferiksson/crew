@@ -46,7 +46,7 @@ struct SurfaceBlock: View {
                     }
                 }
                 ForEach(updated, id: \.self) { id in
-                    if store.cardTurns[id] != nil, let model = store.processor.surfaceGroupModel[id] {
+                    if store.cardTurns[id] != nil || store.present.contains(id), let model = store.processor.surfaceGroupModel[id] {
                         CardUpdateLine(model: model, id: id, direction: .above)
                     } else {
                         CardGoneLine()
@@ -113,7 +113,7 @@ struct SurfaceBlock: View {
                 CardPreview(model: model, fallbackTitle: String(localized: "Card"), expanded: expanded) { frame in
                     #if os(iOS)
                     guard let openedCard else { return }
-                    openedCard.wrappedValue = OpenedCard(id: id, anchor: openedCard.wrappedValue == nil ? frame : openedCard.wrappedValue?.anchor)
+                    openedCard.wrappedValue = OpenedCard(id: id, anchor: openedCard.wrappedValue?.anchor ?? frame, chip: openedCard.wrappedValue?.chip)
                     #else
                     withTransaction(.disclosure(.smooth)) { expanded?.wrappedValue.toggle() }
                     #endif
@@ -125,10 +125,18 @@ struct SurfaceBlock: View {
                         }
                     }
                     if let pinKey {
-                        let isPinned = pins.pinned(in: pinKey) == id
-                        Button(isPinned ? "Unpin Card" : "Pin Card", systemImage: isPinned ? "pin.slash" : "pin") {
-                            pinTaps += 1
-                            pins.pin(isPinned ? nil : id, in: pinKey)
+                        let pinned = pins.cards(in: pinKey).first { $0.surface == id }
+                        if pinned?.isKept != true {
+                            Button(pinned == nil ? "Pin Card" : "Keep Pinned", systemImage: "pin") {
+                                pinTaps += 1
+                                pins.pin(id, blocks: store.sources[id] ?? [], in: pinKey)
+                            }
+                        }
+                        if pinned != nil {
+                            Button("Unpin Card", systemImage: "pin.slash") {
+                                pinTaps += 1
+                                pins.unpin(id, in: pinKey)
+                            }
                         }
                     }
                 }

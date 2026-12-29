@@ -43,15 +43,14 @@ private func bot(_ name: String, hidden: Bool = false, on server: String? = nil)
 @MainActor @Test func everyWayAPinEndsRemovesItFromTheWidget() {
     let files = scratchFiles()
     let pins = ChatPins(fileURL: files.pins, widgetURL: files.widget)
-    for chat in ["unpin", "newer", "by-hand", "deleted", "signed-out"] {
+    for chat in ["unpin", "newer", "deleted", "signed-out"] {
         pins.arrived(recipe, in: chat)
         pins.show(glance("recipe"), in: chat)
     }
-    #expect(PinnedGlance.saved(at: files.widget).count == 5)
+    #expect(PinnedGlance.saved(at: files.widget).count == 4)
 
-    pins.pin(nil, in: "unpin")
+    pins.unpin("recipe", in: "unpin")
     pins.arrived(route, in: "newer")
-    pins.pin("menu", in: "by-hand")
     pins.clear("deleted")
     #expect(Set(PinnedGlance.saved(at: files.widget).keys) == ["signed-out"])
 

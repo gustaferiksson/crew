@@ -7,7 +7,7 @@ struct CrewApp: App {
     #else
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     #endif
-    @State private var servers = Snapshot.requested.map { Servers(fixture: [$0.server]) } ?? Servers()
+    @State private var servers = Snapshot.requested.map { Servers(fixture: $0.servers) } ?? Servers()
     @State private var drafts = Snapshot.requested?.drafts ?? .shared
     @State private var dismissedDeliveries = Snapshot.requested == nil ? DismissedDeliveries() : DismissedDeliveries(fileURL: nil)
     @State private var pins = Snapshot.requested == nil ? ChatPins.shared : ChatPins(fixture: Snapshot.requested == .chatA2UIPinnedSheet ? ["default": ChatPins.Pin(seen: ChatPins.Seen(fingerprint: "", finishedAt: .distantFuture), pinned: "party-list")] : [:])
@@ -72,6 +72,7 @@ struct CrewApp: App {
         let server = server ?? servers.all[0]
         return content
             .modifier(AppTasks(servers: servers, scenePhase: scenePhase))
+            .environment(servers)
             .environment(server.connection)
             .environment(server.bots)
             .environment(server.chats)

@@ -69,6 +69,9 @@ struct RootView: View {
             } else if Snapshot.requested?.isSettings == true {
                 #if os(macOS)
                 SettingsOpener()
+                #else
+                NotificationSettings()
+                    .environment(Snapshot.fixturePush)
                 #endif
             } else if connection.state == .signedOut {
                 LoginView()

@@ -23,6 +23,15 @@ enum PushStatus: Equatable {
     case registered(apnsConfigured: Bool)
 }
 
+struct PushState: Equatable {
+    var status = PushStatus.unknown
+    var plugin: PluginStatus?
+
+    var isPushing: Bool {
+        status == .registered(apnsConfigured: true)
+    }
+}
+
 nonisolated private struct DeviceRegistration: Encodable, Sendable {
     let token: String
     let platform: String
@@ -53,34 +62,35 @@ nonisolated private let denyPaymentAction = "DENY_PAYMENT"
 
 @Observable
 final class PushCenter: NSObject {
-    private(set) var status: PushStatus
-    private(set) var plugin: PluginStatus?
+    private(set) var states: [String?: PushState]
     private(set) var authorization = UNAuthorizationStatus.notDetermined
     private(set) var deviceToken: String?
     var pendingRoute: PushRoute?
     var prefs: PushPrefs {
-        didSet { UserDefaults.standard.set(try? JSONEncoder().encode(prefs), forKey: "pushPrefs") }
+        didSet { defaults.set(try? JSONEncoder().encode(prefs), forKey: "pushPrefs") }
     }
 
     private var tokenError: String?
     private var visibleBot: Bot.ID?
     private let launchedAt = Date.now
+    private let defaults: UserDefaults
 
     override init() {
-        status = .unknown
-        prefs = UserDefaults.standard.data(forKey: "pushPrefs").flatMap { try? JSONDecoder().decode(PushPrefs.self, from: $0) } ?? PushPrefs()
+        defaults = .standard
+        states = [:]
+        prefs = defaults.data(forKey: "pushPrefs").flatMap { try? JSONDecoder().decode(PushPrefs.self, from: $0) } ?? PushPrefs()
         super.init()
     }
 
-    init(fixture status: PushStatus, plugin: PluginStatus? = nil, authorization: UNAuthorizationStatus = .authorized) {
-        self.status = status
-        self.plugin = plugin
+    init(fixture states: [String?: PushState], authorization: UNAuthorizationStatus = .authorized, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.states = states
         self.authorization = authorization
         self.prefs = PushPrefs()
     }
 
-    var isPushing: Bool {
-        status == .registered(apnsConfigured: true)
+    func state(of server: Server) -> PushState {
+        states[server.key] ?? PushState()
     }
 
     func start() {
@@ -125,15 +135,15 @@ final class PushCenter: NSObject {
         tokenError = error.localizedDescription
     }
 
-    func register(on connection: Connection) async {
-        guard connection.state == .connected, let server = connection.session?.server else { return }
+    func register(on server: Server) async {
+        guard server.connection.state == .connected, let address = server.connection.session?.server else { return }
         guard isAuthorized else {
-            status = authorization == .notDetermined ? .unknown : .notAuthorized
+            states[server.key, default: PushState()].status = authorization == .notDetermined ? .unknown : .notAuthorized
             return
         }
         guard let deviceToken else {
-            await refreshPlugin(on: connection)
-            if plugin != nil { status = .unavailable(tokenError ?? String(localized: "Waiting for Apple to issue a device token.")) }
+            await refreshPlugin(on: server)
+            if states[server.key]?.plugin != nil { states[server.key]?.status = .unavailable(tokenError ?? String(localized: "Waiting for Apple to issue a device token.")) }
             return
         }
         #if os(iOS)
@@ -141,64 +151,64 @@ final class PushCenter: NSObject {
         #else
         let registration = DeviceRegistration(token: deviceToken, platform: "macos", environment: environment, name: String((Host.current().localizedName ?? "Mac").prefix(80)), prefs: prefs)
         #endif
-        var request = hermesRequest("api/plugins/crew-push/devices", on: server)
+        var request = hermesRequest("api/plugins/crew-push/devices", on: address)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONEncoder().encode(registration)
+        let suffix = server.key.map { ".\($0)" } ?? ""
         do {
-            let reply = try await fetch(request, with: connection.urlSession, as: RegistrationReply.self)
-            status = .registered(apnsConfigured: reply.apnsConfigured)
-            UserDefaults.standard.set(reply.installId, forKey: "pushInstallID")
+            let reply = try await fetch(request, with: server.connection.urlSession, as: RegistrationReply.self)
+            states[server.key, default: PushState()].status = .registered(apnsConfigured: reply.apnsConfigured)
+            defaults.set(reply.installId, forKey: "pushInstallID\(suffix)")
         } catch HermesError.server(404, _) {
-            status = .notInstalled
+            states[server.key, default: PushState()].status = .notInstalled
             return
         } catch {
-            status = .unavailable(error.localizedDescription)
+            states[server.key, default: PushState()].status = .unavailable(error.localizedDescription)
             return
         }
-        let previous = UserDefaults.standard.string(forKey: "pushRegisteredToken")
-        UserDefaults.standard.set(deviceToken, forKey: "pushRegisteredToken")
+        let previous = defaults.string(forKey: "pushRegisteredToken\(suffix)")
+        defaults.set(deviceToken, forKey: "pushRegisteredToken\(suffix)")
         guard let previous, previous != deviceToken else { return }
-        await removeDevice(previous, on: connection)
+        await removeDevice(previous, on: server.connection)
     }
 
-    func unregister(on connection: Connection) async {
-        if let deviceToken, case .registered = status { await removeDevice(deviceToken, on: connection) }
-        UserDefaults.standard.removeObject(forKey: "pushRegisteredToken")
-        UserDefaults.standard.removeObject(forKey: "pushInstallID")
-        status = .unknown
-        plugin = nil
+    func unregister(on server: Server) async {
+        if let deviceToken, case .registered = state(of: server).status { await removeDevice(deviceToken, on: server.connection) }
+        let suffix = server.key.map { ".\($0)" } ?? ""
+        defaults.removeObject(forKey: "pushRegisteredToken\(suffix)")
+        defaults.removeObject(forKey: "pushInstallID\(suffix)")
+        states[server.key] = nil
     }
 
-    func refreshPlugin(on connection: Connection) async {
-        guard let server = connection.session?.server else { return }
+    func refreshPlugin(on server: Server) async {
+        guard let address = server.connection.session?.server else { return }
         do {
-            plugin = try await fetch(hermesRequest("api/plugins/crew-push/status", on: server), with: connection.urlSession, as: PluginStatus.self)
+            states[server.key, default: PushState()].plugin = try await fetch(hermesRequest("api/plugins/crew-push/status", on: address), with: server.connection.urlSession, as: PluginStatus.self)
         } catch HermesError.server(404, _) {
-            plugin = nil
-            status = .notInstalled
+            states[server.key] = PushState(status: .notInstalled)
         } catch {
-            plugin = nil
+            states[server.key]?.plugin = nil
         }
     }
 
-    func sendTest(on connection: Connection) async throws {
-        guard let server = connection.session?.server, let deviceToken else { return }
-        var request = hermesRequest("api/plugins/crew-push/test", on: server)
+    func sendTest(on server: Server) async throws {
+        guard let address = server.connection.session?.server, let deviceToken else { return }
+        var request = hermesRequest("api/plugins/crew-push/test", on: address)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONEncoder().encode(["token": deviceToken])
-        _ = try await fetch(request, with: connection.urlSession, as: Empty.self)
+        _ = try await fetch(request, with: server.connection.urlSession, as: Empty.self)
     }
 
-    func announceRead(of bot: Bot, on connection: Connection) async {
-        guard isPushing, let deviceToken, let server = connection.session?.server else { return }
+    func announceRead(of bot: Bot, on server: Server) async {
+        guard state(of: server).isPushing, let deviceToken, let address = server.connection.session?.server else { return }
         let announcement = ReadAnnouncement(token: deviceToken, profile: bot.name, sessionID: bot.canonicalSession?.resolvedID.rawValue ?? "", readAt: Date.now.timeIntervalSince1970)
-        var request = hermesRequest("api/plugins/crew-push/read", on: server)
+        var request = hermesRequest("api/plugins/crew-push/read", on: address)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try? JSONEncoder().encode(announcement)
-        _ = try? await fetch(request, with: connection.urlSession, as: Empty.self)
+        _ = try? await fetch(request, with: server.connection.urlSession, as: Empty.self)
     }
 
     func hide(_ bot: Bot.ID) {
@@ -211,9 +221,18 @@ final class PushCenter: NSObject {
         Task { await removeDelivered(of: bot) }
     }
 
+    func located(_ route: PushRoute) -> PushRoute? {
+        let registered = defaults.dictionaryRepresentation().filter { $0.key.hasPrefix("pushInstallID") }
+        guard let installID = route.installID, !registered.isEmpty else { return route }
+        guard let sender = registered.first(where: { $0.value as? String == installID })?.key else { return nil }
+
+        var located = route
+        located.server = sender.split(separator: ".", maxSplits: 1).dropFirst().first.map(String.init)
+        return located
+    }
+
     func readElsewhere(_ route: PushRoute) async {
-        guard route.installID == nil || route.installID == UserDefaults.standard.string(forKey: "pushInstallID") else { return }
-        if route.kind == "read" { return await removeDelivered(of: route.profile) }
+        if route.kind == "read" { return await removeDelivered(of: route.selectionID) }
         guard route.kind == "payment_resolved", let requestID = route.requestID else { return }
         await removeDeliveredPayments { $0.requestID == requestID }
     }
@@ -234,16 +253,18 @@ final class PushCenter: NSObject {
     private func removeDelivered(of bot: Bot.ID) async {
         let center = UNUserNotificationCenter.current()
         let delivered = await center.deliveredNotifications()
-        let thread = bot.hasPrefix("group:") ? bot : "profile.\(bot)"
-        let read = delivered.filter { $0.request.content.threadIdentifier == thread }
+        let read = delivered.filter { notification in
+            guard let route = PushRoute(userInfo: notification.request.content.userInfo), route.kind != "timer" else { return false }
+            return (located(route) ?? route).selectionID == bot
+        }
         center.removeDeliveredNotifications(withIdentifiers: read.map(\.request.identifier))
         guard read.count == delivered.count else { return }
         try? await center.setBadgeCount(0)
     }
 
-    func notifyLocally(from old: [Bot.ID: BotStatus], to new: [Bot.ID: BotStatus], bots: [Bot]) {
-        guard !isPushing, isAuthorized else { return }
-        for bot in bots where new[bot.id] != old[bot.id] && bot.meta.hidden != true {
+    func notifyLocally(from old: [Bot.ID: BotStatus], to new: [Bot.ID: BotStatus], on server: Server) {
+        guard !state(of: server).isPushing, isAuthorized else { return }
+        for bot in server.bots.bots where new[bot.id] != old[bot.id] && bot.meta.hidden != true {
             let content = UNMutableNotificationContent()
             content.title = bot.title
             content.threadIdentifier = "profile.\(bot.id)"
@@ -323,32 +344,29 @@ final class PushCenter: NSObject {
         #endif
         return Self.presentation(for: route, isActive: isActive, visibleBot: visibleBot)
     }
-
-    private func open(_ route: PushRoute?) {
-        guard let route else { return }
-        let expected = UserDefaults.standard.string(forKey: "pushInstallID")
-        if let installID = route.installID, let expected, installID != expected { return }
-        pendingRoute = route
-    }
 }
 
 extension PushCenter: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
         let route = PushRoute(userInfo: notification.request.content.userInfo)
-        completionHandler(MainActor.assumeIsolated { presentation(for: route) })
+        completionHandler(MainActor.assumeIsolated { presentation(for: route.flatMap(located)) })
     }
 
     // UIKit's completion handler asserts the main thread, so this must not be nonisolated.
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let route = PushRoute(userInfo: response.notification.request.content.userInfo)
-        guard response.actionIdentifier == denyPaymentAction else { return open(route) }
-        guard let route, route.kind == "payment", let requestID = route.requestID else { return }
-        guard await !denyPayment(in: route.sessionID, of: route.profile, requestID: requestID) else { return }
+        guard let route = PushRoute(userInfo: response.notification.request.content.userInfo) else { return }
+        let located = located(route)
+        guard response.actionIdentifier == denyPaymentAction else {
+            if let located { pendingRoute = located }
+            return
+        }
+        guard route.kind == "payment", let requestID = route.requestID else { return }
+        if let located, await denyPayment(in: route.sessionID, of: route.profile, requestID: requestID, on: located.server) { return }
         let content = UNMutableNotificationContent()
         content.title = route.profile
         content.body = String(localized: "Couldn't reach Hermes. Open Crew to answer.")
         content.threadIdentifier = "profile.\(route.profile)"
-        content.userInfo = ["crew": ["profile": route.profile, "session_id": route.sessionID]]
+        content.userInfo = ["crew": ["profile": route.profile, "session_id": route.sessionID, "install_id": route.installID].compactMapValues(\.self)]
         try? await center.add(UNNotificationRequest(identifier: "deny-failed.\(requestID)", content: content, trigger: nil))
     }
 }

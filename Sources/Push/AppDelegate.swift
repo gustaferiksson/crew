@@ -18,7 +18,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
     }
 
     func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any], fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
-        guard let route = PushRoute(userInfo: userInfo) else { return completionHandler(.noData) }
+        guard let route = PushRoute(userInfo: userInfo).flatMap(push.located) else { return completionHandler(.noData) }
         Task {
             await push.readElsewhere(route)
             completionHandler(.noData)
@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func application(_ application: NSApplication, didReceiveRemoteNotification userInfo: [String: Any]) {
-        guard let route = PushRoute(userInfo: userInfo) else { return }
+        guard let route = PushRoute(userInfo: userInfo).flatMap(push.located) else { return }
         Task { await push.readElsewhere(route) }
     }
 }

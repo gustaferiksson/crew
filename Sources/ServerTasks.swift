@@ -26,13 +26,13 @@ struct ServerTasks: ViewModifier {
             .task(id: isLive && server.connection.state == .connected ? push.readiness : nil) {
                 guard isLive, server.connection.state == .connected else { return }
                 if [.notDetermined, .provisional].contains(push.authorization) { await push.authorize() }
-                await push.register(on: server.connection)
+                await push.register(on: server)
             }
             .onChange(of: owns && !server.bots.clearedUnread.isEmpty, initial: true) {
                 guard owns else { return }
                 let cleared = server.bots.takeClearedUnread()
                 Task {
-                    for bot in cleared { await push.announceRead(of: bot, on: server.connection) }
+                    for bot in cleared { await push.announceRead(of: bot, on: server) }
                 }
             }
             .onChange(of: server.bots.bots) {
@@ -51,7 +51,7 @@ struct ServerTasks: ViewModifier {
             }
             .onChange(of: server.bots.statuses) { old, new in
                 guard owns else { return }
-                push.notifyLocally(from: old, to: new, bots: server.bots.bots)
+                push.notifyLocally(from: old, to: new, on: server)
             }
             .onChange(of: owns && server.connection.state == .signedOut, initial: true) { _, isSignedOut in
                 guard isSignedOut else { return }

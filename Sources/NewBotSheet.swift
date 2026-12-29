@@ -7,6 +7,7 @@ private let reservedNames: Set<String> = [
 ]
 
 struct NewBotSheet: View {
+    @Binding var server: Server.ID?
     let onCreated: (Bot.ID) -> Void
 
     @Environment(Connection.self) private var connection
@@ -100,6 +101,7 @@ struct NewBotSheet: View {
                             .symbolRenderingMode(.multicolor)
                     }
                 }
+                ServerPicker(selection: $server)
                 Section {
                     TextField("Name", text: $name, prompt: Text("Research Assistant"))
                         .autocorrectionDisabled()
@@ -199,7 +201,11 @@ struct NewBotSheet: View {
             }
         }
         .interactiveDismissDisabled(isCreating || created != nil)
-        .task(id: source) { await loadOptions() }
+        .task(id: [source, server.map { "\($0)" }]) { await loadOptions() }
+        .onChange(of: server) {
+            source = nil
+            options = NewBotOptions()
+        }
         .alert(
             created?.expensiveModel == nil ? "Bot Created" : "Use This Model?",
             isPresented: Binding(get: { created != nil }, set: { _ in }),
@@ -288,7 +294,7 @@ struct NewBotSheet: View {
 struct NewBotFixture: View {
     var body: some View {
         #if os(macOS)
-        NewBotSheet { _ in }
+        NewBotSheet(server: .constant(nil)) { _ in }
         #else
         BotsView()
         #endif

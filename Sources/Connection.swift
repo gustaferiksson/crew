@@ -17,6 +17,7 @@ final class Connection {
 
     private(set) var state: State
     private(set) var session: StoredSession?
+    private(set) var expired: StoredSession?
     private(set) var gateway: Gateway?
     private(set) var signInError: HermesError?
     private(set) var crewPush: PluginStatus?
@@ -31,24 +32,30 @@ final class Connection {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 10
         let cookieJar = configuration.httpCookieStorage ?? HTTPCookieStorage.shared
-        let session = readKeychain(account: account).flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }
+        let stored = readKeychain(account: account).flatMap { try? JSONDecoder().decode(StoredSession.self, from: $0) }
+        let session = stored?.cookies.isEmpty == true ? nil : stored
         restore(session?.cookies ?? [], into: cookieJar)
         self.urlSession = URLSession(configuration: configuration)
         self.account = account
         self.cookieJar = cookieJar
         self.session = session
+        self.expired = session == nil ? stored : nil
         self.state = session == nil ? .signedOut : .connecting
         if let session { startGateway(for: session) }
     }
 
-    init(fixture state: State, server: URL, signInError: HermesError? = nil, crewPush: PluginStatus? = nil) {
+    init(fixture state: State, server: URL, name: String? = nil, signInError: HermesError? = nil, crewPush: PluginStatus? = nil) {
         self.urlSession = URLSession(configuration: .ephemeral)
         self.account = "session"
         self.cookieJar = HTTPCookieStorage.shared
-        self.session = state == .signedOut ? nil : StoredSession(server: server, installID: "fixture", cookies: [])
+        self.session = state == .signedOut ? nil : StoredSession(server: server, installID: "fixture", cookies: [], name: name)
         self.state = state
         self.signInError = signInError
         self.crewPush = crewPush
+    }
+
+    var identity: StoredSession? {
+        session ?? expired
     }
 
     var supportsPayments: Bool {
@@ -81,34 +88,23 @@ final class Connection {
         Task { await gateway.reconnect() }
     }
 
-    func signIn(server input: String, username: String, password: String) async {
+    func start(_ session: StoredSession) throws {
+        try saveKeychain(JSONEncoder().encode(session), account: account)
+        cookieJar.removeCookies(since: .distantPast)
+        restore(session.cookies, into: cookieJar)
+        self.session = session
+        expired = nil
         signInError = nil
-        do {
-            let server = try serverURL(from: input)
-            _ = try await probe(server, with: urlSession)
-            cookieJar.removeCookies(since: .distantPast)
-            let login = hermesRequest("auth/password-login", on: server, json: ["provider": "basic", "username": username, "password": password])
-            do {
-                _ = try await fetch(login, with: urlSession, as: Empty.self)
-            } catch HermesError.unauthorized {
-                throw HermesError.badCredentials
-            }
-            let user: AuthUser = try await fetch(hermesRequest("api/auth/me", on: server), with: urlSession)
-            guard user.provider == "basic" else { throw HermesError.unsupported("This server signed you in with \(user.provider), which Crew doesn't support yet.") }
-            let identity: ServerStatus = try await fetch(hermesRequest("api/status", on: server), with: urlSession)
-            guard let installID = identity.installId else { throw HermesError.invalidResponse }
-            let cookies = (cookieJar.cookies ?? []).map {
-                StoredCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path, expires: $0.expiresDate, isSecure: $0.isSecure)
-            }
-            let session = StoredSession(server: server, installID: installID, cookies: cookies)
-            try saveKeychain(JSONEncoder().encode(session), account: account)
-            self.session = session
-            state = .connecting
-            startGateway(for: session)
-            retry()
-        } catch {
-            signInError = error as? HermesError ?? .invalidResponse
-        }
+        state = .connecting
+        startGateway(for: session)
+        retry()
+    }
+
+    func rename(_ name: String) {
+        guard var renamed = session else { return }
+        renamed.name = name.isEmpty ? nil : name
+        guard renamed != session, let data = try? JSONEncoder().encode(renamed), (try? saveKeychain(data, account: account)) != nil else { return }
+        session = renamed
     }
 
     func signOut() async {
@@ -163,7 +159,8 @@ final class Connection {
             StoredCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path, expires: $0.expiresDate, isSecure: $0.isSecure)
         }
         if cookies != session.cookies, self.session == session {
-            let updated = StoredSession(server: session.server, installID: session.installID, cookies: cookies)
+            var updated = session
+            updated.cookies = cookies
             try? saveKeychain(JSONEncoder().encode(updated), account: account)
             self.session = updated
         }
@@ -174,8 +171,14 @@ final class Connection {
         statusTask?.cancel()
         if let gateway { Task { await gateway.disconnect() } }
         gateway = nil
-        deleteKeychain(account: account)
         cookieJar.removeCookies(since: .distantPast)
+        expired = error == nil ? nil : session
+        expired?.cookies = []
+        if let expired, let data = try? JSONEncoder().encode(expired) {
+            try? saveKeychain(data, account: account)
+        } else {
+            deleteKeychain(account: account)
+        }
         session = nil
         signInError = error
         state = .signedOut

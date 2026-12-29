@@ -199,6 +199,7 @@ targets:
       - Sources/GatewayTypes.swift
       - Sources/Hermes.swift
       - Sources/BotStore.swift
+      - Sources/BotList.swift
       - Sources/Profile/ProfileTypes.swift
       - Sources/Chat/Transcript.swift
       - Sources/Chat/Subagent.swift

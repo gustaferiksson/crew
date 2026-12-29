@@ -6,6 +6,7 @@ struct BotChatWindow: View {
 
     @Environment(Connection.self) private var connection
     @Environment(BotStore.self) private var bots
+    @Environment(Servers.self) private var servers
     @Environment(PushCenter.self) private var push
     @Environment(Scenes.self) private var scenes
     @Environment(\.appearsActive) private var appearsActive
@@ -48,7 +49,7 @@ struct BotChatWindow: View {
         .onChange(of: appearsActive, initial: true) {
             if appearsActive, let id { push.show(id) }
         }
-        .onChange(of: connection.state == .signedOut, initial: true) { _, isSignedOut in
+        .onChange(of: connection.state == .signedOut || id.map { servers.owner(of: $0) == nil } == true, initial: true) { _, isSignedOut in
             guard isSignedOut else { return }
             openWindow(id: "main")
             dismissWindow()

@@ -12,7 +12,9 @@ nonisolated struct StoredCookie: Codable, Equatable, Sendable {
 nonisolated struct StoredSession: Codable, Equatable, Sendable {
     let server: URL
     let installID: String
-    let cookies: [StoredCookie]
+    var cookies: [StoredCookie]
+    var name: String?
+    var username: String?
 }
 
 nonisolated func restore(_ cookies: [StoredCookie], into jar: HTTPCookieStorage) {
@@ -27,7 +29,7 @@ nonisolated func restore(_ cookies: [StoredCookie], into jar: HTTPCookieStorage)
 }
 
 nonisolated func restoredURLSession() -> (session: StoredSession, urlSession: URLSession)? {
-    guard let stored = readKeychain(account: "session").flatMap({ try? JSONDecoder().decode(StoredSession.self, from: $0) }) else { return nil }
+    guard let stored = readKeychain(account: "session").flatMap({ try? JSONDecoder().decode(StoredSession.self, from: $0) }), !stored.cookies.isEmpty else { return nil }
     let configuration = URLSessionConfiguration.ephemeral
     configuration.timeoutIntervalForRequest = 10
     restore(stored.cookies, into: configuration.httpCookieStorage ?? HTTPCookieStorage.shared)

@@ -15,10 +15,55 @@ nonisolated let stripWidth: CGFloat = 98
 nonisolated let stripThreshold: CGFloat = 240
 nonisolated let stripTileSize = CGSize(width: 78, height: 86)
 
+struct BotNameLabel: View {
+    let title: String
+    let serverName: String?
+    let role: String?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 0) {
+            if let serverName {
+                Text(title)
+                Text(verbatim: " · \(serverName)")
+                    .font(.subheadline)
+                    .fontWeight(.regular)
+                    .foregroundStyle(.secondary)
+                    .layoutPriority(1)
+            } else if let role {
+                Text("\(title)\(Text(verbatim: " · \(role)").font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary))")
+            } else {
+                Text(title)
+            }
+        }
+        .font(.headline)
+        .lineLimit(1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: [title, serverName ?? role].compactMap { $0 }.joined(separator: ", ")))
+    }
+}
+
+struct RowTime: View {
+    let date: Date?
+    let unreachableServer: String?
+
+    var body: some View {
+        HStack(spacing: 4) {
+            if let unreachableServer {
+                Image(systemName: "wifi.exclamationmark")
+                    .accessibilityLabel(Text("Can't reach \(unreachableServer)"))
+            }
+            if let date { Text(date.rowLabel) }
+        }
+        .foregroundStyle(.secondary)
+    }
+}
+
 struct BotRow: View {
     let bot: Bot
     let photo: Image?
     let isOpen: Bool
+    let serverName: String?
+    let unreachableServer: String?
     @Environment(\.displayScale) private var displayScale
     @Environment(BotStore.self) private var store
     @Environment(ChatSessions.self) private var chats
@@ -26,7 +71,7 @@ struct BotRow: View {
 
     var body: some View {
         let summary = chats.summary(of: bot, in: store)
-        let status = summary.status
+        let status = unreachableServer == nil || summary.status == .unread ? summary.status : .idle
         HStack(spacing: 0) {
             Circle()
                 .fill(.tint)
@@ -39,16 +84,7 @@ struct BotRow: View {
                 .padding(.trailing, 12)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Group {
-                        if let role = bot.role {
-                            Text("\(bot.title)\(Text(verbatim: " · \(role)").font(.subheadline).fontWeight(.regular).foregroundStyle(.secondary))")
-                                .accessibilityLabel(Text(verbatim: "\(bot.title), \(role)"))
-                        } else {
-                            Text(bot.title)
-                        }
-                    }
-                    .font(.headline)
-                    .lineLimit(1)
+                    BotNameLabel(title: bot.title, serverName: serverName, role: bot.role)
                     Spacer(minLength: 4)
                     trailingLabel(summary)
                         .font(.subheadline)
@@ -83,7 +119,9 @@ struct BotRow: View {
 
     @ViewBuilder
     private func trailingLabel(_ summary: BotSummary) -> some View {
-        if case .waiting(let kind) = summary.status {
+        if unreachableServer != nil {
+            RowTime(date: summary.time, unreachableServer: unreachableServer)
+        } else if case .waiting(let kind) = summary.status {
             Text(verbatim: BotStatus.waiting(kind).label ?? "")
                 .foregroundStyle(.orange)
         } else if summary.status == .working {
@@ -93,9 +131,8 @@ struct BotRow: View {
         } else if summary.status == .failed {
             Text("Failed")
                 .foregroundStyle(.red)
-        } else if let date = summary.time {
-            Text(date.rowLabel)
-                .foregroundStyle(.secondary)
+        } else {
+            RowTime(date: summary.time, unreachableServer: nil)
         }
     }
 }
@@ -135,13 +172,18 @@ struct BotStripTile: View {
     let bot: Bot
     let photo: Image?
     let isOpen: Bool
+    var serverName: String?
+    var unreachableServer: String?
     @Environment(BotStore.self) private var store
     @Environment(ChatSessions.self) private var chats
     @Environment(ChatDrafts.self) private var drafts
 
     var body: some View {
-        let status = chats.status(of: bot.id, in: store)
-        let badge: (symbol: String, color: Color)? = if case .waiting = status {
+        let current = chats.status(of: bot.id, in: store)
+        let status = unreachableServer == nil || current == .unread ? current : .idle
+        let badge: (symbol: String, color: Color)? = if unreachableServer != nil {
+            ("wifi.exclamationmark", .orange)
+        } else if case .waiting = status {
             ("exclamationmark", .orange)
         } else if status == .working {
             ("ellipsis", .green)
@@ -150,7 +192,7 @@ struct BotStripTile: View {
         } else {
             nil
         }
-        StripTile(name: bot.title) {
+        StripTile(name: serverName ?? bot.title) {
             BotAvatar(bot: bot, status: status, photo: photo, size: rowAvatarSize)
                 .environment(\.avatarsFollowPointer, true)
                 .mask {
@@ -184,10 +226,10 @@ struct BotStripTile: View {
                         .offset(x: -dotGutter / 2 - 4)
                 }
         }
-        .help([bot.title, bot.role].compactMap { $0 }.joined(separator: " · "))
+        .help([bot.title, serverName ?? bot.role].compactMap { $0 }.joined(separator: " · "))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [bot.title, bot.role].compactMap { $0 }.joined(separator: ", ")))
-        .accessibilityValue(Text(verbatim: [status.label, isOpen ? nil : drafts.preview(for: bot.id).map { _ in String(localized: "Draft") }].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: [bot.title, serverName ?? bot.role].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityValue(Text(verbatim: [status.label, unreachableServer.map { String(localized: "Can't reach \($0)") }, isOpen ? nil : drafts.preview(for: bot.id).map { _ in String(localized: "Draft") }].compactMap { $0 }.joined(separator: ", ")))
     }
 }
 

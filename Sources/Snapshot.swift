@@ -12,6 +12,10 @@ enum Snapshot: String {
     case sidebarActive = "sidebar-active"
     case sidebarActiveEmpty = "sidebar-active-empty"
     case sidebarRooms = "sidebar-rooms"
+    case sidebarServers = "sidebar-servers"
+    case servers
+    case addServer = "add-server"
+    case newBotServers = "new-bot-servers"
     case searchResult = "search-result"
     case otherConversation = "other-conversation"
     case unreachable

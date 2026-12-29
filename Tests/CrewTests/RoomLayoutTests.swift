@@ -30,7 +30,7 @@ private let work = SectionTag(id: "work", name: "Work")
     layout.togglePin(rooms[1])
 
     #expect(layout.pinned(rooms).map(\.name) == ["Crew list two"])
-    let sections = layout.sections(merging: store.sections, rooms: rooms)
+    let sections = layout.sections(merging: store.list.sections, rooms: rooms)
     #expect(sections.map(\.id) == [""])
     #expect(layout.rooms(in: sections[0], of: rooms).map(\.name) == ["Crew list peers", "Crew list one"])
 }
@@ -42,11 +42,11 @@ private let work = SectionTag(id: "work", name: "Work")
 
     layout.move(rooms[0], to: work)
 
-    let sections = layout.sections(merging: store.sections, rooms: rooms)
+    let sections = layout.sections(merging: store.list.sections, rooms: rooms)
     #expect(sections.map(\.name) == ["Work Renamed", "Other"])
     #expect(layout.rooms(in: sections[0], of: rooms).map(\.name) == ["Crew list peers"])
     #expect(layout.rooms(in: sections[1], of: rooms).map(\.name) == ["Crew list two", "Crew list one"])
-    #expect(layout.sectionTags(merging: store.sectionTags, rooms: rooms) == [SectionTag(id: "work", name: "Work Renamed")])
+    #expect(layout.sectionTags(merging: store.list.sectionTags, rooms: rooms) == [SectionTag(id: "work", name: "Work Renamed")])
 }
 
 @MainActor @Test func aRoomKeepsASectionAliveAfterItsLastBotLeaves() throws {
@@ -57,11 +57,11 @@ private let work = SectionTag(id: "work", name: "Work")
     layout.move(rooms[0], to: work)
     let store = BotStore(fixture: [bot("crew-test", BotMeta())], statuses: [:])
 
-    let sections = layout.sections(merging: store.sections, rooms: rooms)
+    let sections = layout.sections(merging: store.list.sections, rooms: rooms)
 
     #expect(sections.map(\.name) == ["Home", "Work", "Other"])
     #expect(sections.map { layout.rooms(in: $0, of: rooms).map(\.name) } == [["Crew list one"], ["Crew list peers"], ["Crew list two"]])
-    #expect(layout.sectionTags(merging: store.sectionTags, rooms: rooms).map(\.name) == ["Home", "Work"])
+    #expect(layout.sectionTags(merging: store.list.sectionTags, rooms: rooms).map(\.name) == ["Home", "Work"])
 }
 
 @MainActor @Test func unpinningAFiledRoomReturnsItToItsSectionAndRemoveSendsItToOther() throws {

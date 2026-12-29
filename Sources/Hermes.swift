@@ -1,10 +1,15 @@
 import Foundation
+import Network
 
 nonisolated struct ServerStatus: Decodable, Sendable {
     let version: String
     let authRequired: Bool
     let authProviders: [String]
     let installId: String?
+}
+
+nonisolated struct SystemStats: Decodable, Sendable {
+    let hostname: String
 }
 
 nonisolated struct AuthUser: Decodable, Sendable {
@@ -115,4 +120,33 @@ nonisolated func probe(_ server: URL, with session: URLSession) async throws -> 
         throw HermesError.unsupported("Crew needs Hermes 0.21.3 or newer. This server runs \(status.version).")
     }
     return status
+}
+
+nonisolated func authenticate(to input: String, username: String, password: String) async throws -> StoredSession {
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.timeoutIntervalForRequest = 10
+    let cookieJar = configuration.httpCookieStorage ?? HTTPCookieStorage.shared
+    let urlSession = URLSession(configuration: configuration)
+    defer { urlSession.finishTasksAndInvalidate() }
+
+    let server = try serverURL(from: input)
+    _ = try await probe(server, with: urlSession)
+    do {
+        let login = hermesRequest("auth/password-login", on: server, json: ["provider": "basic", "username": username, "password": password])
+        _ = try await fetch(login, with: urlSession, as: Empty.self)
+    } catch HermesError.unauthorized {
+        throw HermesError.badCredentials
+    }
+    let user: AuthUser = try await fetch(hermesRequest("api/auth/me", on: server), with: urlSession)
+    guard user.provider == "basic" else { throw HermesError.unsupported("This server signed you in with \(user.provider), which Crew doesn't support yet.") }
+    let identity: ServerStatus = try await fetch(hermesRequest("api/status", on: server), with: urlSession)
+    guard let installID = identity.installId else { throw HermesError.invalidResponse }
+
+    let cookies = (cookieJar.cookies ?? []).map {
+        StoredCookie(name: $0.name, value: $0.value, domain: $0.domain, path: $0.path, expires: $0.expiresDate, isSecure: $0.isSecure)
+    }
+    let host = server.host() ?? ""
+    let isAddress = IPv4Address(host) != nil || IPv6Address(host) != nil
+    let machine = isAddress ? try? await fetch(hermesRequest("api/system/stats", on: server), with: urlSession, as: SystemStats.self).hostname : nil
+    return StoredSession(server: server, installID: installID, cookies: cookies, name: machine.map { $0.hasSuffix(".local") ? String($0.dropLast(6)) : $0 }, username: username)
 }

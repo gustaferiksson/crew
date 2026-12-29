@@ -18,9 +18,9 @@ private func bot(_ name: String, minutesAgo: Double, _ meta: BotMeta) -> Bot {
         bot("shade", minutesAgo: 1, BotMeta(hidden: true, sectionID: "work", sectionName: "Work")),
         bot("quill", minutesAgo: 60, BotMeta(hidden: false)),
     ], statuses: ["ghost": .unread])
-    #expect(store.favourites.map(\.id) == ["ada"])
-    #expect(store.sections.flatMap(\.bots).map(\.id) == ["forge", "quill"])
-    #expect(store.hiddenBots.map(\.id) == ["ghost", "shade"])
+    #expect(store.list.favourites.map(\.id) == ["ada"])
+    #expect(store.list.sections.flatMap(\.bots).map(\.id) == ["forge", "quill"])
+    #expect(store.list.hidden.map(\.id) == ["ghost", "shade"])
 }
 
 @MainActor @Test func hiddenSectionIsUnreadOnlyWhileAHiddenBotIsUnread() {
@@ -29,7 +29,7 @@ private func bot(_ name: String, minutesAgo: Double, _ meta: BotMeta) -> Bot {
         bot("ghost", minutesAgo: 30, BotMeta(hidden: true)),
         bot("shade", minutesAgo: 1, BotMeta(hidden: true)),
     ]
-    #expect(BotStore(fixture: bots, statuses: ["ghost": .unread, "shade": .working]).hasUnreadHidden)
-    #expect(!BotStore(fixture: bots, statuses: ["ada": .unread, "shade": .waiting(.approval)]).hasUnreadHidden)
-    #expect(!BotStore(fixture: bots, statuses: [:]).hasUnreadHidden)
+    #expect(BotStore(fixture: bots, statuses: ["ghost": .unread, "shade": .working]).list.hasUnreadHidden)
+    #expect(!BotStore(fixture: bots, statuses: ["ada": .unread, "shade": .waiting(.approval)]).list.hasUnreadHidden)
+    #expect(!BotStore(fixture: bots, statuses: [:]).list.hasUnreadHidden)
 }

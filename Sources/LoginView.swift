@@ -1,17 +1,40 @@
 import SwiftUI
 
 struct LoginView: View {
-    @Environment(Connection.self) private var connection
-    @AppStorage("server") private var server = ""
-    @AppStorage("username") private var username = ""
+    private let server: Server?
+    private let onSignedIn: () -> Void
+
+    @Environment(Servers.self) private var servers
+    @AppStorage("server") private var savedAddress = ""
+    @AppStorage("username") private var savedUsername = ""
+    @State private var name = ""
+    @State private var address: String
+    @State private var username: String
     @State private var password = ""
     @State private var isSigningIn = false
+    @State private var failure: HermesError?
+
+    init(server: Server?, onSignedIn: @escaping () -> Void = {}) {
+        let known = server?.connection.identity
+        let isFirst = server != nil && server?.key == nil
+        self.server = server
+        self.onSignedIn = onSignedIn
+        _address = State(initialValue: (isFirst ? UserDefaults.standard.string(forKey: "server") : nil) ?? known?.server.absoluteString ?? "")
+        _username = State(initialValue: (isFirst ? UserDefaults.standard.string(forKey: "username") : nil) ?? known?.username ?? "")
+        _failure = State(initialValue: server?.connection.signInError)
+    }
 
     var body: some View {
         Form {
             Section {
+                if server == nil {
+                    LabeledContent("Name") {
+                        TextField("Name", text: $name, prompt: Text("Optional"))
+                            .labelsHidden()
+                    }
+                }
                 LabeledContent("Server") {
-                    TextField("Server", text: $server, prompt: Text("hermes.example.com"))
+                    TextField("Server", text: $address, prompt: Text("hermes.example.com"))
                         .textContentType(.URL)
                         #if os(iOS)
                         .keyboardType(.URL)
@@ -37,10 +60,12 @@ struct LoginView: View {
             } header: {
                 VStack(spacing: 8) {
                     AvatarView(shape: .blob, color: "#ec4899", expression: .attentive, seed: "crew", size: 64)
-                    Text("Crew")
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(Color.primary)
-                    Text("Sign in to your Hermes server.")
+                    if server != nil, !servers.hasSeveral {
+                        Text("Crew")
+                            .font(.largeTitle.bold())
+                            .foregroundStyle(Color.primary)
+                    }
+                    Text(prompt)
                         .font(.body)
                         .foregroundStyle(Color.secondary)
                 }
@@ -49,11 +74,11 @@ struct LoginView: View {
                 .padding(.bottom, 16)
             } footer: {
                 VStack(alignment: .leading, spacing: 16) {
-                    if case .unreachable = connection.signInError, let error = connection.signInError {
-                        Label(error.localizedDescription, systemImage: "wifi.exclamationmark")
+                    if case .unreachable = failure, let failure {
+                        Label(failure.localizedDescription, systemImage: "wifi.exclamationmark")
                             .foregroundStyle(.orange)
-                    } else if let error = connection.signInError {
-                        Label(error.localizedDescription, systemImage: "exclamationmark.triangle.fill")
+                    } else if let failure {
+                        Label(failure.localizedDescription, systemImage: "exclamationmark.triangle.fill")
                             .foregroundStyle(.red)
                     }
                     Button {
@@ -64,7 +89,7 @@ struct LoginView: View {
                     }
                     .buttonStyle(.glassProminent)
                     .controlSize(.large)
-                    .disabled(isSigningIn || server.isEmpty || username.isEmpty || password.isEmpty)
+                    .disabled(isSigningIn || address.isEmpty || username.isEmpty || password.isEmpty)
                 }
                 .padding(.top, 8)
             }
@@ -81,11 +106,51 @@ struct LoginView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
+    private var prompt: String {
+        guard let server else { return String(localized: "Sign in to another Hermes server.") }
+        return servers.hasSeveral ? String(localized: "Sign in to \(server.name) again.") : String(localized: "Sign in to your Hermes server.")
+    }
+
     private func signIn() async {
         guard !isSigningIn else { return }
         isSigningIn = true
-        await connection.signIn(server: server, username: username, password: password)
-        isSigningIn = false
-        if connection.state != .signedOut { password = "" }
+        defer { isSigningIn = false }
+        failure = nil
+        do {
+            try await servers.signIn(to: address, username: username, password: password, name: name.trimmingCharacters(in: .whitespacesAndNewlines), as: server)
+        } catch {
+            failure = error as? HermesError ?? .invalidResponse
+            return
+        }
+        if let server, server.key == nil {
+            savedAddress = address
+            savedUsername = username
+        }
+        password = ""
+        onSignedIn()
+    }
+}
+
+struct ServerLoginSheet: View {
+    let server: Server?
+
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            LoginView(server: server) { dismiss() }
+                .navigationTitle(server == nil ? "Add Server" : "Sign In")
+                #if os(iOS)
+                .navigationBarTitleDisplayMode(.inline)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Cancel", role: .cancel) { dismiss() }
+                    }
+                }
+        }
+        #if os(macOS)
+        .frame(width: 440, height: 440)
+        #endif
     }
 }

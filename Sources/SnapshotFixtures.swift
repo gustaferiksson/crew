@@ -12,7 +12,10 @@ extension Snapshot {
     #endif
 
     var isSettings: Bool {
-        [.settingsAccount, .settingsAccountSignedOut, .settingsNotifications, .settingsNotificationsAsk].contains(self)
+        #if os(macOS)
+        if self == .servers { return true }
+        #endif
+        return [.settingsAccount, .settingsAccountSignedOut, .settingsNotifications, .settingsNotificationsAsk].contains(self)
     }
 
     static let fixturePush = PushCenter(
@@ -42,8 +45,28 @@ extension Snapshot {
         [.inspectorPasswords, .inspectorPasswordsEmpty, .inspectorPasswordsError, .inspectorPasswordsOffline, .inspectorPasswordsNarrow, .addLogin, .addLoginInvalid, .editLogin, .connectOnePassword].contains(self)
     }
 
-    var server: Server {
-        Server(fixture: connection, bots: bots, chats: chats, groups: groups)
+    var servers: [Server] {
+        let first = Server(fixture: connection, bots: bots, chats: chats, groups: groups)
+        guard [.sidebarServers, .servers, .newBotServers].contains(self) else { return [first] }
+        let bot = { (name: String, minutesAgo: Double, preview: String, meta: BotMeta) in
+            Bot(
+                name: name, displayName: nil, description: nil, model: "claude-opus-4-5", isDefault: name == "default", hasAvatar: false,
+                canonicalSession: CanonicalSession(
+                    id: StoredSessionID(rawValue: "m-\(name)"), resolvedID: StoredSessionID(rawValue: "m-\(name)"), preview: preview,
+                    lastActive: .now.addingTimeInterval(-minutesAgo * 60), messageCount: 4
+                ),
+                meta: meta, metaRevision: 1
+            )
+        }
+        let mini = Server(
+            fixture: Connection(fixture: self == .newBotServers ? .connected : .unreachable, server: URL(string: "http://100.64.0.12:9119")!, name: "Mac mini"), key: "mini",
+            bots: BotStore(fixture: [
+                bot("default", 1, "The nightly backup finished without errors.", BotMeta()),
+                bot("quill", 8, "The transcript is ready.", BotMeta(title: "Quill", color: "#0ea5e9")),
+                bot("home", 20, "Living room lights are off.", BotMeta(title: "Home", role: "Lights and Heating", color: "#22c55e", pinned: true)),
+            ], statuses: ["default@mini": .working, "quill@mini": .unread], server: "mini")
+        )
+        return [first, mini]
     }
 
     private var groups: GroupStore {
@@ -63,7 +86,7 @@ extension Snapshot {
         if isShops || chatFixture?.isPayment == true {
             return Connection(fixture: .connected, server: self == .addCardHTTP ? URL(string: "http://hermes.local:9119")! : server, crewPush: PluginStatus(pluginVersion: "0.5.0", installId: "fixture", apnsConfigured: true, http2: true, devices: 2, features: ["payments", "card"], gate: true))
         }
-        if [.sidebar, .sidebarRooms, .sidebarVoice, .sidebarHidden, .sidebarActive, .sidebarActiveEmpty, .sidebarFlat, .sidebarCompact, .sidebarDraft, .sidebarSearch, .searchResult, .otherConversation, .layout, .layoutInspector, .readme, .chatWindow, .chatWindowInspector, .chatWindowMissing, .inspectorLook, .inspectorLookPortrait, .inspectorLookGenerating, .profileSkills, .botPage, .chatOptions, .notifications, .newBot, .newBotAdvanced, .modelForAllBots, .modelForAllBotsRunning, .modelForAllBotsFailed, .modelForAllBotsOne, .newGroup, .settingsAccount, .settingsNotifications, .settingsNotificationsAsk, .groupChat, .groupChatPaused, .groupChatContext, .groupChatRoutine, .groupChatReply, .groupChatReplyPinned, .groupChatFiles, .groupWelcome, .groupInspector, .groupInspectorMembers].contains(self) || chatFixture != nil || inspectorTab != nil { return Connection(fixture: .connected, server: server) }
+        if [.sidebar, .sidebarServers, .servers, .addServer, .newBotServers, .sidebarRooms, .sidebarVoice, .sidebarHidden, .sidebarActive, .sidebarActiveEmpty, .sidebarFlat, .sidebarCompact, .sidebarDraft, .sidebarSearch, .searchResult, .otherConversation, .layout, .layoutInspector, .readme, .chatWindow, .chatWindowInspector, .chatWindowMissing, .inspectorLook, .inspectorLookPortrait, .inspectorLookGenerating, .profileSkills, .botPage, .chatOptions, .notifications, .newBot, .newBotAdvanced, .modelForAllBots, .modelForAllBotsRunning, .modelForAllBotsFailed, .modelForAllBotsOne, .newGroup, .settingsAccount, .settingsNotifications, .settingsNotificationsAsk, .groupChat, .groupChatPaused, .groupChatContext, .groupChatRoutine, .groupChatReply, .groupChatReplyPinned, .groupChatFiles, .groupWelcome, .groupInspector, .groupInspectorMembers].contains(self) || chatFixture != nil || inspectorTab != nil { return Connection(fixture: .connected, server: server) }
         if self == .unreachable { return Connection(fixture: .unreachable, server: server) }
         if self == .connecting { return Connection(fixture: .connecting, server: server) }
         return Connection(fixture: .signedOut, server: server)

@@ -65,6 +65,12 @@ nonisolated struct MessageHit: Identifiable, Hashable, Sendable {
     }
 }
 
+struct SearchScope {
+    let bots: [Bot]
+    let server: URL?
+    let urlSession: URLSession
+}
+
 struct SearchFocus: Equatable {
     let id = UUID()
     let bot: Bot.ID
@@ -140,9 +146,9 @@ final class MessageSearch {
         query.trimmingCharacters(in: .whitespacesAndNewlines).count >= 2
     }
 
-    func run(_ query: String, in bots: [Bot], on server: URL?, with urlSession: URLSession) async {
+    func run(_ query: String, in scopes: [SearchScope]) async {
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        let key = [query, server?.absoluteString ?? ""] + bots.map(\.id)
+        let key = [query] + scopes.map { $0.server?.absoluteString ?? "" } + scopes.flatMap(\.bots).map(\.id)
         guard key != completed || phase != .done else { return }
         guard Self.isSearchable(query) else {
             hits = []
@@ -154,7 +160,10 @@ final class MessageSearch {
             phase = .done
             return
         }
-        guard let server else {
+        let targets = scopes.flatMap { scope in
+            scope.server.map { server in scope.bots.map { (bot: $0, server: server, urlSession: scope.urlSession) } } ?? []
+        }
+        guard scopes.contains(where: { $0.server != nil }) else {
             hits = []
             phase = .offline
             return
@@ -166,17 +175,18 @@ final class MessageSearch {
             return
         }
         var fresh: [MessageHit]?
-        var failures = 0
+        let bots = scopes.flatMap(\.bots)
+        var failures = bots.count - targets.count
         await withTaskGroup(of: [MessageHit]?.self) { group in
-            var pending = bots.makeIterator()
+            var pending = targets.makeIterator()
             for _ in 0..<4 {
-                guard let bot = pending.next() else { break }
-                group.addTask { try? await searchMessages(of: bot, matching: query, on: server, with: urlSession) }
+                guard let target = pending.next() else { break }
+                group.addTask { try? await searchMessages(of: target.bot, matching: query, on: target.server, with: target.urlSession) }
             }
             for await found in group {
                 guard !Task.isCancelled else { return }
-                if let bot = pending.next() {
-                    group.addTask { try? await searchMessages(of: bot, matching: query, on: server, with: urlSession) }
+                if let target = pending.next() {
+                    group.addTask { try? await searchMessages(of: target.bot, matching: query, on: target.server, with: target.urlSession) }
                 }
                 guard let found else {
                     failures += 1

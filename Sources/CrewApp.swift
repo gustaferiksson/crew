@@ -7,7 +7,7 @@ struct CrewApp: App {
     #else
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     #endif
-    @State private var servers = Snapshot.requested.map { Servers(fixture: [$0.server]) } ?? Servers()
+    @State private var servers = Snapshot.requested.map { Servers(fixture: $0.servers) } ?? Servers()
     @State private var drafts = Snapshot.requested?.drafts ?? .shared
     @State private var dismissedDeliveries = Snapshot.requested == nil ? DismissedDeliveries() : DismissedDeliveries(fileURL: nil)
     @State private var pins = Snapshot.requested == nil ? ChatPins.shared : ChatPins(fixture: Snapshot.requested == .chatA2UIPinnedSheet ? ["default": ChatPins.Pin(seen: ChatPins.Seen(fingerprint: "", finishedAt: .distantFuture), pinned: "party-list")] : [:])
@@ -37,7 +37,7 @@ struct CrewApp: App {
                 UpdateMenuItems(updater: appDelegate.updater)
             }
             CommandGroup(replacing: .newItem) {
-                NewChatCommands(connection: servers.all[0].connection, groups: servers.all[0].groups, scenes: scenes)
+                NewChatCommands(servers: servers, scenes: scenes)
                 Divider()
                 OpenChatWindowCommand()
             }
@@ -69,13 +69,10 @@ struct CrewApp: App {
     }
 
     private func crewEnvironment(_ content: some View, server: Server? = nil) -> some View {
-        let server = server ?? servers.all[0]
-        return content
+        content
             .modifier(AppTasks(servers: servers, scenePhase: scenePhase))
-            .environment(server.connection)
-            .environment(server.bots)
-            .environment(server.chats)
-            .environment(server.groups)
+            .server(server ?? servers.all[0])
+            .environment(servers)
             .environment(drafts)
             .environment(pins)
             .environment(dismissedDeliveries)

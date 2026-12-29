@@ -29,5 +29,41 @@ import Testing
         #expect(servers.server(of: "group:room-mini").key == "mini")
         #expect(servers.server(of: "group:room-first").key == nil)
         #expect(servers.server(of: "gone").key == nil)
+        #expect(servers.owner(of: "default@gone") == nil)
+    }
+
+    @Test func theListMixesServersByRecencyAndKeepsEachServersPinOrder() throws {
+        func store(_ key: String?, _ rows: String) throws -> Server {
+            let server = try server(key)
+            server.bots.apply(roster: try JSONDecoder().decode([Bot].self, from: Data(rows.utf8)))
+            return server
+        }
+        let servers = Servers(fixture: [
+            try store(nil, #"[{"name":"a","ui_meta":{"hermes-bots":{"pinned":true,"pinOrder":1}}},{"name":"b","ui_meta":{"hermes-bots":{"pinned":true,"pinOrder":0}}},{"name":"old","canonical_session":{"id":"1","resolved_id":"1","last_active":100}},{"name":"new","canonical_session":{"id":"2","resolved_id":"2","last_active":300}}]"#),
+            try store("mini", #"[{"name":"c","ui_meta":{"hermes-bots":{"pinned":true,"pinOrder":0}}},{"name":"mid","canonical_session":{"id":"3","resolved_id":"3","last_active":200}}]"#),
+        ])
+
+        #expect(servers.list.favourites.map(\.id) == ["b", "a", "c@mini"])
+        #expect(servers.list.sections.flatMap(\.bots).map(\.id) == ["new", "mid@mini", "old"])
+    }
+
+    @Test func theServersNameShowsOnlyWhenTwoServersShareABotName() throws {
+        let alone = Servers(fixture: [try server(nil)])
+        let both = Servers(fixture: [try server(nil), try server("mini")])
+        let bot = try #require(both.all[1].bots.bots.first)
+
+        #expect(alone.distinguishingName(for: try #require(alone.list.bots.first)) == nil)
+        #expect(both.distinguishingName(for: bot) == "hermes.example.com")
+
+        both.all[0].bots.apply(roster: try JSONDecoder().decode([Bot].self, from: Data(#"[{"name":"scout"}]"#.utf8)))
+        #expect(both.distinguishingName(for: bot) == nil)
+    }
+
+    @Test func aSessionSavedBeforeServersHadNamesStillLoads() throws {
+        let saved = Data(#"{"server":"https://hermes.example.com","installID":"first","cookies":[]}"#.utf8)
+        let session = try JSONDecoder().decode(StoredSession.self, from: saved)
+
+        #expect(session.installID == "first")
+        #expect(session.name == nil)
     }
 }

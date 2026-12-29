@@ -7,15 +7,11 @@ private let tileAvatarSize: CGFloat = 80
 #endif
 
 struct BotsView: View {
-    @Environment(Connection.self) private var connection
-    @Environment(BotStore.self) private var store
-    @Environment(GroupStore.self) private var groups
+    @Environment(Servers.self) private var servers
     @Environment(RoomLayout.self) private var layout
-    @Environment(ChatSessions.self) private var chats
     @Environment(PushCenter.self) private var push
     @Environment(ChatDrafts.self) private var drafts
     @Environment(ChatPins.self) private var pins
-    @Environment(DismissedDeliveries.self) private var dismissedDeliveries
     @Environment(CardState.self) private var cardState: CardState?
     @Environment(CardTimers.self) private var cardTimers: CardTimers?
     @Environment(Scenes.self) private var scenes
@@ -26,6 +22,9 @@ struct BotsView: View {
     @Environment(UpdateCheck.self) private var updates
     @State private var showsNotifications = false
     @State private var showsModelForAll = false
+    @State private var showsServers = Snapshot.requested == .servers
+    @State private var isAddingServer = false
+    private let signOut = SignOut()
     #endif
     @State private var selection = Snapshot.requested?.selectedBot
     @State private var query = Snapshot.requested?.searchQuery ?? ""
@@ -35,6 +34,8 @@ struct BotsView: View {
     @State private var reading = Snapshot.requested?.openedConversation
     @State private var isCreating = Snapshot.requested == .newBot
     @State private var isCreatingGroup = false
+    @State private var creatingOn: Server.ID?
+    @State private var signingIn: Server?
     @State private var deleting: Bot?
     @State private var toggles = 0
     @State private var filing: String?
@@ -56,8 +57,9 @@ struct BotsView: View {
     #endif
 
     var body: some View {
-        let selected = store.bots.first { $0.id == selection }
-        let selectedRoom = groups.rooms.first { $0.selectionID == selection }
+        let selected = servers.list.bots.first { $0.id == selection }
+        let selectedRoom = servers.rooms.first { $0.selectionID == selection }
+        let server = servers.server(of: selection ?? "")
         #if os(macOS)
         let inspector: Binding<Bool>? = selected == nil && selectedRoom == nil ? nil : $showsBot
         #endif
@@ -74,6 +76,7 @@ struct BotsView: View {
                         ContentUnavailableView("No Bot Selected", systemImage: "bubble.left.and.bubble.right", description: Text("Choose a bot to start chatting."))
                     }
                 }
+                .server(server)
                 #if os(macOS)
                 .toolbar {
                     if columns == .detailOnly {
@@ -98,16 +101,20 @@ struct BotsView: View {
                         .id(selectedRoom.id)
                 }
             }
+            .server(server)
             .inspectorColumnWidth(min: inspectorWidth.min, ideal: inspectorWidth.ideal, max: inspectorWidth.max)
         }
         .onReceive(NotificationCenter.default.publisher(for: .measureInspector)) { showsBot = $0.object as? Bool ?? false }
         #endif
         .sheet(isPresented: $isCreating) {
-            NewBotSheet { selection = $0 }
+            NewBotSheet(server: $creatingOn) { selection = $0 }
+                .server(servers.all.first { $0.id == creatingOn } ?? servers.all[0])
         }
         .sheet(isPresented: $isCreatingGroup) {
-            NewGroupSheet { selection = $0.selectionID }
+            NewGroupSheet(server: $creatingOn) { selection = $0.selectionID }
+                .server(servers.all.first { $0.id == creatingOn } ?? servers.all[0])
         }
+        .sheet(item: $signingIn) { ServerLoginSheet(server: $0) }
         .modifier(BotDeletion(bot: $deleting) { id in
             drafts.clear(id)
             pins.clear(id)
@@ -123,14 +130,14 @@ struct BotsView: View {
                 let name = sectionName.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty else { return }
                 let id = "sec-\(String(Int(Date.now.timeIntervalSince1970 * 1000), radix: 36))-\(String(Int.random(in: 0..<36 * 36 * 36 * 36 * 36), radix: 36))"
-                if let room = groups.rooms.first(where: { $0.selectionID == filing }) {
+                if let room = servers.rooms.first(where: { $0.selectionID == filing }) {
                     layout.move(room, to: SectionTag(id: id, name: name))
-                } else if let bot = store.bots.first(where: { $0.id == filing }) {
-                    perform { try await store.move(bot, to: SectionTag(id: id, name: name), via: $0) }
+                } else if let bot = servers.list.bots.first(where: { $0.id == filing }) {
+                    perform(on: bot) { try await $0.move(bot, to: SectionTag(id: id, name: name), via: $1) }
                 }
             }
         } message: {
-            Text("Move \(store.bots.first { $0.id == filing }?.title ?? groups.rooms.first { $0.selectionID == filing }?.name ?? "") to a new section.")
+            Text("Move \(servers.list.bots.first { $0.id == filing }?.title ?? servers.rooms.first { $0.selectionID == filing }?.name ?? "") to a new section.")
         }
         .alert("Something Went Wrong", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -144,14 +151,14 @@ struct BotsView: View {
             Text(updates.note ?? "")
         }
         #endif
-        .onChange(of: store.bots.map(\.id)) { _, ids in
-            if store.isLoaded, let selection, !selection.hasPrefix("group:"), !ids.contains(selection) { self.selection = nil }
+        .onChange(of: servers.list.bots.map(\.id)) { _, ids in
+            if let selection, servers.server(of: selection).bots.isLoaded, !selection.hasPrefix("group:"), !ids.contains(selection) { self.selection = nil }
         }
-        .onChange(of: groups.rooms.map(\.selectionID)) { _, ids in
+        .onChange(of: servers.rooms.map(\.selectionID)) { _, ids in
             if let selection, selection.hasPrefix("group:"), !ids.contains(selection) { self.selection = nil }
         }
         .onChange(of: selected) { _, bot in
-            if let bot { store.markSeen(bot) }
+            if let bot { servers.server(of: bot.id).bots.markSeen(bot) }
         }
         .onChange(of: selection, initial: true) {
             push.show(selection)
@@ -167,12 +174,13 @@ struct BotsView: View {
         .onChange(of: scenes.newChat, initial: true, presentNewChat)
         #endif
         .sheet(item: $reading) { hit in
-            if let bot = store.bots.first(where: { $0.id == hit.bot }) {
+            if let bot = servers.list.bots.first(where: { $0.id == hit.bot }) {
                 ConversationTranscript(
                     bot: bot,
                     conversation: Conversation(id: hit.session, title: hit.title, source: nil, startedAt: hit.conversationDate.timeIntervalSince1970, lastActive: nil),
                     focus: hit.snippet
                 )
+                .server(servers.server(of: bot.id))
             }
         }
         .onChange(of: push.pendingRoute, initial: true) { _, route in
@@ -182,7 +190,7 @@ struct BotsView: View {
             openWindow(id: "main")
             #endif
             selection = route.selectionID
-            if route.kind == "payment", let requestID = route.requestID { chats.expectPayment(requestID, for: route.profile) }
+            if route.kind == "payment", let requestID = route.requestID { servers.server(of: route.selectionID).chats.expectPayment(requestID, for: route.profile) }
         }
         #if os(iOS)
         .onOpenURL { url in
@@ -194,19 +202,21 @@ struct BotsView: View {
         .sheet(isPresented: $showsModelForAll) {
             ModelForAllBotsSheet()
         }
+        .sheet(isPresented: $showsServers) { ServersSheet() }
+        .sheet(isPresented: $isAddingServer) { ServerLoginSheet(server: nil) }
         #endif
-        .task(id: [selected?.id, selected?.model, selected?.provider, connection.gateway.map { "\(ObjectIdentifier($0))" }]) {
+        .task(id: [selected?.id, selected?.model, selected?.provider, server.connection.gateway.map { "\(ObjectIdentifier($0))" }]) {
             if modelsBot != selected?.id {
                 models = ModelSwitcher()
                 modelsBot = selected?.id
             }
-            guard let selected, let gateway = connection.gateway else { return }
+            guard let selected, let gateway = server.connection.gateway else { return }
             await models.load(profile: selected.name, via: gateway)
         }
     }
 
     private var showsFavourites: Bool {
-        query.isEmpty && !showsActiveOnly && !(store.favourites.isEmpty && layout.pinned(groups.rooms).isEmpty)
+        query.isEmpty && !showsActiveOnly && !(servers.list.favourites.isEmpty && layout.pinned(servers.rooms).isEmpty)
     }
 
     private var isStrip: Bool {
@@ -252,9 +262,11 @@ struct BotsView: View {
         #if os(macOS)
         .onGeometryChange(for: Bool.self) { $0.size.width < stripThreshold } action: { isNarrow = $0 }
         #endif
-        .task(id: [query, "\(connection.state == .connected)", "\(searchAttempt)", "\(store.bots.count)", "\(isStrip)"]) {
+        .task(id: [query, "\(servers.all.map { $0.connection.state == .connected })", "\(searchAttempt)", "\(servers.list.bots.count)", "\(isStrip)"]) {
             guard !isStrip else { return }
-            await search.run(query, in: store.bots, on: connection.state == .connected ? connection.session?.server : nil, with: connection.urlSession)
+            await search.run(query, in: servers.all.map { server in
+                SearchScope(bots: server.bots.bots, server: server.connection.state == .connected ? server.connection.session?.server : nil, urlSession: server.connection.urlSession)
+            })
         }
         .task(id: showsActiveOnly) {
             while showsActiveOnly && !Task.isCancelled {
@@ -262,9 +274,9 @@ struct BotsView: View {
                 try? await Task.sleep(for: .seconds(5))
             }
         }
-        .task(id: connection.state == .connected) {
+        .task(id: servers.all.allSatisfy { $0.connection.state == .connected }) {
             showsConnectionPill = false
-            guard connection.state != .connected else { return }
+            guard !servers.all.allSatisfy({ $0.connection.state == .connected }) else { return }
             try? await Task.sleep(for: .seconds(2))
             showsConnectionPill = !Task.isCancelled
         }
@@ -286,8 +298,8 @@ struct BotsView: View {
     private var sidebarList: some View {
         List(selection: $selection) {
             if isStrip {
-                ForEach(store.favourites) { stripTile(for: $0) }
-                ForEach(layout.pinned(groups.rooms)) { stripTile(for: $0) }
+                ForEach(servers.list.favourites) { stripTile(for: $0) }
+                ForEach(layout.pinned(servers.rooms)) { stripTile(for: $0) }
                 ForEach(sections) { section in
                     ForEach(rows(in: section)) { row in
                         if case .bot(let bot) = row {
@@ -318,10 +330,10 @@ struct BotsView: View {
                     }
                     .listSectionSeparator(.hidden, edges: .top)
                 }
-                if !store.hiddenBots.isEmpty {
+                if !servers.list.hidden.isEmpty {
                     Section {
                         if showsHidden {
-                            ForEach(store.hiddenBots) { row(for: $0) }
+                            ForEach(servers.list.hidden) { row(for: $0) }
                         }
                     } header: {
                         Button {
@@ -330,13 +342,13 @@ struct BotsView: View {
                             HStack {
                                 Text("Hidden")
                                 Spacer()
-                                if !showsHidden && store.hasUnreadHidden {
+                                if !showsHidden && servers.list.hasUnreadHidden {
                                     Circle()
                                         .fill(.tint)
                                         .frame(width: 8, height: 8)
                                         .accessibilityLabel("Unread")
                                 }
-                                Text(store.hiddenBots.count, format: .number)
+                                Text(servers.list.hidden.count, format: .number)
                                 Image(systemName: "chevron.right")
                                     .rotationEffect(.degrees(showsHidden ? 90 : 0))
                                     .accessibilityHidden(true)
@@ -352,14 +364,14 @@ struct BotsView: View {
                     .listSectionSeparator(.hidden, edges: .top)
                 }
             } else if !MessageSearch.isSearchable(query) {
-                ForEach((store.favourites + store.sections.flatMap(\.bots) + store.hiddenBots).filter {
+                ForEach((servers.list.favourites + servers.list.sections.flatMap(\.bots) + servers.list.hidden).filter {
                     $0.title.localizedStandardContains(query) || $0.name.localizedStandardContains(query)
                         || $0.role?.localizedStandardContains(query) == true
                         || $0.canonicalSession?.preview?.localizedStandardContains(query) == true
                 }) { bot in
                     row(for: bot)
                 }
-                ForEach(groups.rooms.filter { $0.name.localizedStandardContains(query) }) { groupRow(for: $0) }
+                ForEach(servers.rooms.filter { $0.name.localizedStandardContains(query) }) { groupRow(for: $0) }
             } else {
                 if !matchingBots.isEmpty || !matchingRooms.isEmpty {
                     Section("Conversations") {
@@ -375,9 +387,10 @@ struct BotsView: View {
             }
         }
         .overlay {
-            if store.isLoaded && store.bots.isEmpty {
-                ContentUnavailableView("No Bots", systemImage: "person.2", description: Text("This server has no profiles yet."))
-            } else if !store.isLoaded && connection.state == .connecting {
+            let isLoaded = servers.all.contains { $0.bots.isLoaded }
+            if isLoaded && servers.list.bots.isEmpty {
+                ContentUnavailableView("No Bots", systemImage: "person.2", description: Text(servers.hasSeveral ? "Your servers have no profiles yet." : "This server has no profiles yet."))
+            } else if !isLoaded && servers.all.contains(where: { $0.connection.state == .connecting }) {
                 ProgressView()
             } else if !isStrip && query.isEmpty && showsActiveOnly && activeBots.isEmpty && activeRooms.isEmpty {
                 ContentUnavailableView {
@@ -397,13 +410,13 @@ struct BotsView: View {
         .scrollEdgeEffectStyle(VoiceMessage.shared.attributes == nil ? nil : .hard, for: .bottom)
         #else
         .contextMenu(forSelectionType: String.self) { ids in
-            if ids.count == 1, let bot = ids.first.flatMap({ id in store.bots.first { $0.id == id } }) {
+            if ids.count == 1, let bot = ids.first.flatMap({ id in servers.list.bots.first { $0.id == id } }) {
                 menu(for: bot)
-            } else if ids.count == 1, let room = ids.first.flatMap({ id in groups.rooms.first { $0.selectionID == id } }) {
+            } else if ids.count == 1, let room = ids.first.flatMap({ id in servers.rooms.first { $0.selectionID == id } }) {
                 menu(for: room)
             }
         } primaryAction: { ids in
-            if ids.count == 1, let id = ids.first, store.bots.contains(where: { $0.id == id }) { openWindow(value: id) }
+            if ids.count == 1, let id = ids.first, servers.list.bots.contains(where: { $0.id == id }) { openWindow(value: id) }
         }
         #endif
         .safeAreaBar(edge: .bottom) {
@@ -418,9 +431,9 @@ struct BotsView: View {
                 VoiceIndicator(voice: .shared)
                 #endif
                 if showsConnectionPill && isStrip {
-                    ConnectionBadge()
+                    ConnectionBadge { signingIn = $0 }
                 } else if showsConnectionPill {
-                    ConnectionPill()
+                    ConnectionPill { signingIn = $0 }
                 }
             }
         }
@@ -431,28 +444,27 @@ struct BotsView: View {
             ToolbarItem(placement: .primaryAction) { newChatButton }
             ToolbarItem(placement: .primaryAction) {
                 Menu("Account", systemImage: "person.crop.circle") {
-                    Section(connection.session?.server.host() ?? "") {
+                    Section {
                         Button("Notifications…", systemImage: "bell.badge") { showsNotifications = true }
                         Button(updates.isChecking ? "Checking for Updates…" : "Check for Updates", systemImage: "arrow.down.circle") {
                             Task { await updates.checkNow() }
                         }
                         .disabled(updates.isChecking)
                         Text("Crew \(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))")
-                        Button("Set Model for All Bots…", systemImage: "cpu") { showsModelForAll = true }
-                            .disabled(connection.state != .connected)
-                        Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                            Task {
-                                await push.unregister(on: connection)
-                                await connection.signOut()
-                                drafts.reset()
-                                pins.reset()
-                                dismissedDeliveries.reset()
-                                layout.reset()
-                                cardState?.reset()
-                                cardTimers?.reset()
-                                await push.cancelTimers(chat: nil)
+                        if !servers.hasSeveral {
+                            Button("Set Model for All Bots…", systemImage: "cpu") { showsModelForAll = true }
+                                .disabled(servers.all[0].connection.state != .connected)
+                            Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                                Task { await signOut(servers.all[0]) }
                             }
                         }
+                    } header: {
+                        if !servers.hasSeveral { Text(servers.all[0].connection.session?.server.host() ?? "") }
+                    }
+                    if servers.hasSeveral {
+                        Button("Servers…", systemImage: "server.rack") { showsServers = true }
+                    } else {
+                        Button("Add Server…", systemImage: "plus") { isAddingServer = true }
                     }
                 }
             }
@@ -462,22 +474,29 @@ struct BotsView: View {
 
     @ViewBuilder
     private var newChatButton: some View {
-        if groups.isSupported {
+        let isOnline = servers.all.contains { $0.connection.state == .connected }
+        if servers.all.contains(where: { $0.groups.isSupported }) {
             Menu("New Chat", systemImage: "square.and.pencil") {
-                Button("New Bot", systemImage: "person.crop.circle.badge.plus") { isCreating = true }
-                Button("New Room", systemImage: "person.2") { isCreatingGroup = true }
+                Button("New Bot", systemImage: "person.crop.circle.badge.plus") { startNewChat(.bot) }
+                Button("New Room", systemImage: "person.2") { startNewChat(.group) }
             }
-            .disabled(connection.state != .connected)
+            .disabled(!isOnline)
         } else {
-            Button("New Bot", systemImage: "square.and.pencil") { isCreating = true }
-                .disabled(connection.state != .connected)
+            Button("New Bot", systemImage: "square.and.pencil") { startNewChat(.bot) }
+                .disabled(!isOnline)
         }
+    }
+
+    private func startNewChat(_ kind: Scenes.NewChat) {
+        let candidates = ([servers.server(of: selection ?? "")] + servers.all).filter { kind == .bot || $0.groups.isSupported }
+        creatingOn = (candidates.first { $0.connection.state == .connected } ?? candidates.first)?.id
+        if kind == .bot { isCreating = true } else { isCreatingGroup = true }
     }
 
     #if os(macOS)
     private func presentNewChat() {
         guard let kind = scenes.takeNewChat(), !isCreating, !isCreatingGroup, reading == nil, deleting == nil, filing == nil, failure == nil else { return }
-        if kind == .bot { isCreating = true } else { isCreatingGroup = true }
+        startNewChat(kind)
     }
     #endif
 
@@ -487,36 +506,40 @@ struct BotsView: View {
     }
 
     private var activeBots: [Bot] {
-        (store.favourites + store.sections.flatMap(\.bots)).filter { $0.id == selection || chats.isActive($0, in: store, at: now) }
+        (servers.list.favourites + servers.list.sections.flatMap(\.bots)).filter { bot in
+            let server = servers.server(of: bot.id)
+            return bot.id == selection || server.chats.isActive(bot, in: server.bots, at: now)
+        }
     }
 
     private var activeRooms: [Room] {
-        groups.rooms.filter { $0.selectionID == selection || now.timeIntervalSince($0.updatedAt) < 90 }
+        servers.rooms.filter { $0.selectionID == selection || now.timeIntervalSince($0.updatedAt) < 90 }
     }
 
     private var matchingBots: [Bot] {
         let name = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (store.favourites + store.sections.flatMap(\.bots) + store.hiddenBots).filter {
+        return (servers.list.favourites + servers.list.sections.flatMap(\.bots) + servers.list.hidden).filter {
             $0.title.localizedStandardContains(name) || $0.name.localizedStandardContains(name) || $0.role?.localizedStandardContains(name) == true
         }
     }
 
     private var matchingRooms: [Room] {
-        groups.rooms.filter { $0.name.localizedStandardContains(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        servers.rooms.filter { $0.name.localizedStandardContains(query.trimmingCharacters(in: .whitespacesAndNewlines)) }
     }
 
     @ViewBuilder
     private var messageResults: some View {
         ForEach(search.hits) { hit in
-            if let bot = store.bots.first(where: { $0.id == hit.bot }) {
+            if let bot = servers.list.bots.first(where: { $0.id == hit.bot }) {
                 Button {
                     focus = hit.isInBotChat ? SearchFocus(bot: hit.bot, snippet: hit.snippet) : nil
                     selection = hit.bot
                     if !hit.isInBotChat { reading = hit }
                 } label: {
-                    MessageHitRow(hit: hit, bot: bot, photo: store.photos[bot.id], query: query)
+                    MessageHitRow(hit: hit, bot: bot, photo: servers.server(of: bot.id).bots.photos[bot.id], query: query, serverName: servers.distinguishingName(for: bot))
                 }
                 .buttonStyle(.plain)
+                .server(servers.server(of: bot.id))
                 .listRowInsets(EdgeInsets(top: rowPadding, leading: 0, bottom: rowPadding, trailing: 12))
             }
         }
@@ -547,15 +570,16 @@ struct BotsView: View {
     }
 
     private var sections: [BotSection] {
-        layout.sections(merging: store.sections, rooms: groups.rooms)
+        layout.sections(merging: servers.list.sections, rooms: servers.rooms)
     }
 
     private func rows(in section: BotSection) -> [ListRow] {
+        let statuses = servers.list.statuses
         var rows = section.bots.map(ListRow.bot)
-        for room in layout.rooms(in: section, of: groups.rooms) {
+        for room in layout.rooms(in: section, of: servers.rooms) {
             let index = rows.firstIndex { row in
                 guard case .bot(let bot) = row else { return false }
-                return [BotStatus.idle, .failed].contains(store.statuses[bot.id] ?? .idle) && (bot.canonicalSession?.lastActive ?? .distantPast) < room.updatedAt
+                return [BotStatus.idle, .failed].contains(statuses[bot.id] ?? .idle) && (bot.canonicalSession?.lastActive ?? .distantPast) < room.updatedAt
             }
             rows.insert(.group(room), at: index ?? rows.endIndex)
         }
@@ -563,7 +587,8 @@ struct BotsView: View {
     }
 
     private func groupRow(for room: Room) -> some View {
-        GroupRow(room: room, isOpen: selection == room.selectionID)
+        GroupRow(room: room, isOpen: selection == room.selectionID, unreachableServer: unreachableServer(of: room.selectionID))
+            .server(servers.server(of: room.selectionID))
             .tag(room.selectionID)
             .listRowInsets(EdgeInsets(top: rowPadding, leading: 0, bottom: rowPadding, trailing: 12))
             #if os(iOS)
@@ -577,7 +602,9 @@ struct BotsView: View {
     }
 
     private func stripTile(for bot: Bot) -> some View {
-        BotStripTile(bot: bot, photo: store.photos[bot.id], isOpen: selection == bot.id)
+        let server = servers.server(of: bot.id)
+        return BotStripTile(bot: bot, photo: server.bots.photos[bot.id], isOpen: selection == bot.id, serverName: servers.distinguishingName(for: bot), unreachableServer: unreachableServer(of: bot.id))
+            .server(server)
             .tag(bot.id)
             .listRowInsets(EdgeInsets())
             .listRowSeparator(.hidden)
@@ -585,8 +612,9 @@ struct BotsView: View {
 
     private func stripTile(for room: Room) -> some View {
         StripTile(name: room.name) {
-            GroupAvatar(members: room.members.compactMap { member in store.bots.first { $0.name == member.profile } }, size: rowAvatarSize)
+            GroupAvatar(members: room.members.compactMap { member in servers.server(of: room.selectionID).bots.bots.first { $0.name == member.profile } }, size: rowAvatarSize)
         }
+        .server(servers.server(of: room.selectionID))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: room.name))
         .help(room.name)
@@ -598,17 +626,22 @@ struct BotsView: View {
 
     private var favourites: some View {
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: 3), spacing: 12) {
-            ForEach(store.favourites) { bot in
+            ForEach(servers.list.favourites) { bot in
+                let server = servers.server(of: bot.id)
+                let tile = { (isSelected: Bool) in
+                    FavouriteTile(bot: bot, photo: server.bots.photos[bot.id], isSelected: isSelected, serverName: servers.distinguishingName(for: bot), unreachableServer: unreachableServer(of: bot.id))
+                        .server(server)
+                }
                 Button {
                     selection = bot.id
                 } label: {
-                    FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: selection == bot.id)
+                    tile(selection == bot.id)
                 }
                 .buttonStyle(.plain)
                 .draggable(bot.id)
                 .dropDestination(for: String.self) { ids, _ in
-                    guard connection.state == .connected, let moved = store.favourites.first(where: { $0.id == ids.first }) else { return false }
-                    perform { try await store.moveFavourite(moved, to: bot, via: $0) }
+                    guard server.connection.state == .connected, let moved = server.bots.list.favourites.first(where: { $0.id == ids.first }) else { return false }
+                    perform(on: bot) { try await $0.moveFavourite(moved, to: bot, via: $1) }
                     return true
                 }
                 #if os(macOS)
@@ -618,9 +651,7 @@ struct BotsView: View {
                 .contextMenu {
                     menu(for: bot)
                 } preview: {
-                    FavouriteTile(bot: bot, photo: store.photos[bot.id], isSelected: false)
-                        .environment(store)
-                        .environment(chats)
+                    tile(false)
                         .frame(width: 120)
                         .background(.background)
                 }
@@ -628,17 +659,18 @@ struct BotsView: View {
                 .contextMenu { menu(for: bot) }
                 #endif
             }
-            ForEach(layout.pinned(groups.rooms)) { room in
+            ForEach(layout.pinned(servers.rooms)) { room in
                 Button {
                     selection = room.selectionID
                 } label: {
                     FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: selection == room.selectionID)
+                        .server(servers.server(of: room.selectionID))
                 }
                 .buttonStyle(.plain)
                 .draggable(room.id)
                 .dropDestination(for: String.self) { ids, _ in
-                    guard let moved = layout.pinned(groups.rooms).first(where: { $0.id == ids.first }) else { return false }
-                    layout.movePinned(moved, to: room, in: groups.rooms)
+                    guard let moved = layout.pinned(servers.rooms).first(where: { $0.id == ids.first }) else { return false }
+                    layout.movePinned(moved, to: room, in: servers.rooms)
                     return true
                 }
                 #if os(iOS)
@@ -646,7 +678,7 @@ struct BotsView: View {
                     menu(for: room)
                 } preview: {
                     FavouriteRoomTile(room: room, size: tileAvatarSize, isSelected: false)
-                        .environment(store)
+                        .server(servers.server(of: room.selectionID))
                         .environment(drafts)
                         .frame(width: 120)
                         .background(.background)
@@ -658,11 +690,13 @@ struct BotsView: View {
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 8)
-        .animation(.default, value: store.favourites.map(\.id) + layout.pinned(groups.rooms).map(\.id))
+        .animation(.default, value: servers.list.favourites.map(\.id) + layout.pinned(servers.rooms).map(\.id))
     }
 
     private func row(for bot: Bot) -> some View {
-        BotRow(bot: bot, photo: store.photos[bot.id], isOpen: selection == bot.id)
+        let server = servers.server(of: bot.id)
+        return BotRow(bot: bot, photo: server.bots.photos[bot.id], isOpen: selection == bot.id, serverName: servers.distinguishingName(for: bot), unreachableServer: unreachableServer(of: bot.id))
+            .server(server)
             .tag(bot.id)
             .listRowInsets(EdgeInsets(top: rowPadding, leading: 0, bottom: rowPadding, trailing: 12))
             #if os(iOS)
@@ -683,9 +717,9 @@ struct BotsView: View {
         Button(bot.meta.hidden == true ? "Unhide" : "Hide", systemImage: bot.meta.hidden == true ? "eye" : "eye.slash") {
             if bot.meta.hidden != true && selection == bot.id { selection = nil }
             toggles += 1
-            perform { try await store.toggleHidden(bot, via: $0) }
+            perform(on: bot) { try await $0.toggleHidden(bot, via: $1) }
         }
-        .disabled(connection.state != .connected)
+        .disabled(!isOnline(bot))
     }
 
     private func pinButton(for room: Room) -> some View {
@@ -698,9 +732,9 @@ struct BotsView: View {
     private func pinButton(for bot: Bot) -> some View {
         Button(bot.meta.pinned == true ? "Unpin" : "Pin", systemImage: bot.meta.pinned == true ? "pin.slash.fill" : "pin.fill") {
             toggles += 1
-            perform { try await store.togglePin(bot, via: $0) }
+            perform(on: bot) { try await $0.togglePin(bot, via: $1) }
         }
-        .disabled(connection.state != .connected)
+        .disabled(!isOnline(bot))
     }
 
     @ViewBuilder
@@ -713,12 +747,12 @@ struct BotsView: View {
         hideButton(for: bot)
         Group {
             Button("Duplicate", systemImage: "plus.square.on.square") {
-                perform { selection = try await store.duplicate(bot, via: $0) }
+                perform(on: bot) { selection = try await $0.duplicate(bot, via: $1) }
             }
             Menu("Move to Section", systemImage: "folder") {
                 ForEach(sectionTags, id: \.self) { section in
                     Button(section.name) {
-                        perform { try await store.move(bot, to: section, via: $0) }
+                        perform(on: bot) { try await $0.move(bot, to: section, via: $1) }
                     }
                     .disabled(section.id == bot.meta.sectionID)
                 }
@@ -729,7 +763,7 @@ struct BotsView: View {
                 if bot.meta.sectionID != nil {
                     Divider()
                     Button("Remove from Section", systemImage: "folder.badge.minus") {
-                        perform { try await store.move(bot, to: nil, via: $0) }
+                        perform(on: bot) { try await $0.move(bot, to: nil, via: $1) }
                     }
                 }
             }
@@ -738,7 +772,7 @@ struct BotsView: View {
                 Button("Delete…", systemImage: "trash", role: .destructive) { deleting = bot }
             }
         }
-        .disabled(connection.state != .connected)
+        .disabled(!isOnline(bot))
     }
 
     @ViewBuilder
@@ -761,14 +795,24 @@ struct BotsView: View {
     }
 
     private var sectionTags: [SectionTag] {
-        layout.sectionTags(merging: store.sectionTags, rooms: groups.rooms)
+        layout.sectionTags(merging: servers.list.sectionTags, rooms: servers.rooms)
     }
 
-    private func perform(_ action: @escaping (Gateway) async throws -> Void) {
-        guard let gateway = connection.gateway else { return }
+    private func isOnline(_ bot: Bot) -> Bool {
+        servers.server(of: bot.id).connection.state == .connected
+    }
+
+    private func unreachableServer(of chat: String) -> String? {
+        let server = servers.server(of: chat)
+        return servers.hasSeveral && server.connection.state == .unreachable ? server.name : nil
+    }
+
+    private func perform(on bot: Bot, _ action: @escaping (BotStore, Gateway) async throws -> Void) {
+        let server = servers.server(of: bot.id)
+        guard let gateway = server.connection.gateway else { return }
         Task {
             do {
-                try await action(gateway)
+                try await action(server.bots, gateway)
             } catch {
                 failure = if case GatewayError.rpc(_, let message) = error { message } else { error.localizedDescription }
             }
@@ -781,6 +825,7 @@ private struct MessageHitRow: View {
     let bot: Bot
     let photo: Image?
     let query: String
+    let serverName: String?
     @Environment(\.displayScale) private var displayScale
     @Environment(BotStore.self) private var store
     @Environment(ChatSessions.self) private var chats
@@ -800,9 +845,7 @@ private struct MessageHitRow: View {
                 .padding(.trailing, 12)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(bot.title)
-                        .font(.headline)
-                        .lineLimit(1)
+                    BotNameLabel(title: bot.title, serverName: serverName, role: nil)
                     Spacer(minLength: 4)
                     if let date {
                         Text(date.rowLabel)
@@ -857,6 +900,7 @@ private enum ListRow: Identifiable {
 private struct GroupRow: View {
     let room: Room
     let isOpen: Bool
+    let unreachableServer: String?
     @Environment(\.displayScale) private var displayScale
     @Environment(BotStore.self) private var store
     @Environment(ChatDrafts.self) private var drafts
@@ -873,9 +917,8 @@ private struct GroupRow: View {
                         .font(.headline)
                         .lineLimit(1)
                     Spacer(minLength: 4)
-                    Text(room.updatedAt.rowLabel)
+                    RowTime(date: room.updatedAt, unreachableServer: unreachableServer)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Group {
@@ -907,11 +950,14 @@ private struct FavouriteTile: View {
     let bot: Bot
     let photo: Image?
     let isSelected: Bool
+    let serverName: String?
+    let unreachableServer: String?
     @Environment(BotStore.self) private var store
     @Environment(ChatSessions.self) private var chats
 
     private var status: BotStatus {
-        chats.status(of: bot.id, in: store)
+        let status = chats.status(of: bot.id, in: store)
+        return unreachableServer == nil || status == .unread ? status : .idle
     }
 
     var body: some View {
@@ -936,10 +982,9 @@ private struct FavouriteTile: View {
                     Text("Waiting").foregroundStyle(.orange)
                 } else if status == .working {
                     Text("Working").foregroundStyle(.green)
-                } else if let role = bot.role {
-                    Text(role).fontWeight(.regular).foregroundStyle(.secondary)
                 } else {
-                    Text(" ")
+                    let caption = serverName ?? bot.role ?? " "
+                    Text(unreachableServer == nil ? "\(caption)" : "\(Image(systemName: "wifi.exclamationmark")) \(caption)").fontWeight(.regular).foregroundStyle(.secondary)
                 }
             }
             .font(.caption2.weight(.medium))
@@ -950,7 +995,7 @@ private struct FavouriteTile: View {
         .background(.fill.quaternary.opacity(isSelected ? 1 : 0), in: .rect(cornerRadius: 12))
         .contentShape(.rect(cornerRadius: 12))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [bot.title, bot.role].compactMap { $0 }.joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: [bot.title, serverName ?? bot.role].compactMap { $0 }.joined(separator: ", ")))
         .accessibilityValue(statusValue)
     }
 
@@ -958,6 +1003,7 @@ private struct FavouriteTile: View {
         if case .waiting = status { return Text("Waiting") }
         if status == .working { return Text("Working") }
         if status == .unread { return Text("Unread") }
+        if let unreachableServer { return Text("Can't reach \(unreachableServer)") }
         return Text(verbatim: "")
     }
 }

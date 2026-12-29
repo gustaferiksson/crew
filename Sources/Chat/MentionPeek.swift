@@ -11,7 +11,7 @@ struct MentionPeek: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var exchange: MentionExchange? {
-        session.flatMap { mentionExchange(with: bot.id, from: turnID, in: $0.transcript) }
+        session.flatMap { mentionExchange(with: bot.name, from: turnID, in: $0.transcript) }
     }
 
     private var live: Bot { roster.bots.first { $0.id == bot.id } ?? bot }

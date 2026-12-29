@@ -265,6 +265,8 @@ targets:
       - Sources/Snapshot.swift
       - Sources/MenuCommands.swift
       - Sources/Connection.swift
+      - Sources/Server.swift
+      - Sources/Servers.swift
       - Sources/StoredSession.swift
       - Sources/Keychain.swift
       - Sources/Chat/BotChat.swift

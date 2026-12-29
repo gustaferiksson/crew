@@ -17,7 +17,7 @@ struct NewBotSheet: View {
     @State private var role = ""
     @State private var description = ""
     @State private var instructions = ""
-    @State private var source: Bot.ID?
+    @State private var source: String?
     @State private var shape = AvatarShape.circle
     @State private var color = AvatarColor.adaptiveHex
     @State private var expression = AvatarExpression.neutral
@@ -140,9 +140,9 @@ struct NewBotSheet: View {
                 }
                 Section {
                     Picker("Duplicate From", selection: $source) {
-                        Text("None").tag(nil as Bot.ID?)
+                        Text("None").tag(nil as String?)
                         ForEach(store.bots) { bot in
-                            Text(bot.title).tag(Optional(bot.id))
+                            Text(bot.title).tag(Optional(bot.name))
                         }
                     }
                 } footer: {
@@ -169,7 +169,7 @@ struct NewBotSheet: View {
                             options: $options,
                             providers: providers,
                             connections: connections,
-                            source: store.bots.first { $0.id == source },
+                            source: store.bots.first { $0.name == source },
                             defaultTitle: store.bots.first(where: \.isDefault)?.title ?? "default"
                         )
                     }
@@ -265,7 +265,7 @@ struct NewBotSheet: View {
 
     private func finish(_ name: String) {
         created = nil
-        onCreated(name)
+        onCreated(store.bots.first { $0.name == name }?.id ?? name)
         dismiss()
     }
 

@@ -193,7 +193,7 @@ final class PushCenter: NSObject {
 
     func announceRead(of bot: Bot, on connection: Connection) async {
         guard isPushing, let deviceToken, let server = connection.session?.server else { return }
-        let announcement = ReadAnnouncement(token: deviceToken, profile: bot.id, sessionID: bot.canonicalSession?.resolvedID.rawValue ?? "", readAt: Date.now.timeIntervalSince1970)
+        let announcement = ReadAnnouncement(token: deviceToken, profile: bot.name, sessionID: bot.canonicalSession?.resolvedID.rawValue ?? "", readAt: Date.now.timeIntervalSince1970)
         var request = hermesRequest("api/plugins/crew-push/read", on: server)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")

@@ -16,17 +16,17 @@ With one server the only addition is Add Server in the account settings: no serv
 
 | Surface | With several servers |
 |---|---|
-| Bot list, strip, search | Bots and rooms of every server. Layout to be agreed on a mock. |
+| Bot list, strip, search | Bots and rooms of every server. One list, as Messages merges its lines, with the server's name after a bot's name only when two bots share a name. |
 | Same name on two servers | The server's name tells them apart wherever the bot is named outside its chat. |
 | New Bot, New Room | Choose the server first. A room only offers that server's bots. |
 | Chat, inspector, routines, passwords, payments | Unchanged, on the bot's own server. |
-| Settings | A list of servers with their state, Add Server, and sign out per server. |
+| Settings | One page: the servers with their state, Add Server with an optional name, and sign out per server. |
 | Push | Registered with each server that has crew-push. A tap, reply, approval or Deny goes to the server that sent it, matched on the push's `install_id`. |
 | Share, Siri, voice, widgets | Offer every server's bots and send to the right one. |
 
 ## States
 
-- **One server unreachable:** its last known rows stay, marked as unreachable. The other servers work normally.
+- **One server unreachable:** its last known rows stay, marked as unreachable, and the connection pill names the server. The other servers work normally.
 - **Session expired on one server:** only that server asks for sign in.
 - **No bots on a server:** the server still shows in Settings; the bot list shows nothing for it.
 - **Signed out of the last server:** the sign-in screen, as today.
@@ -39,7 +39,7 @@ With one server the only addition is Add Server in the account settings: no serv
 ## Order of work
 
 1. A `Server` bundle with its own session account, files and background tasks. No visible change.
-2. Bot ids for added servers, with Hermes calls sending the profile name. Drafts, pins, cards and timers cleared per server on sign out.
+2. Bot ids for added servers, with Hermes calls sending the profile name. `Servers` holds every signed-in server and finds the one a chat belongs to.
 3. Push routed per server, payments' Deny included.
 4. Share, Siri, voice and widgets.
-5. Add Server and the combined bot list, after the mock is agreed. Until this ships a second server cannot be added.
+5. Add Server and the combined bot list. Until this ships a second server cannot be added.

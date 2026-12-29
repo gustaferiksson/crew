@@ -42,6 +42,16 @@ extension Snapshot {
         [.inspectorPasswords, .inspectorPasswordsEmpty, .inspectorPasswordsError, .inspectorPasswordsOffline, .inspectorPasswordsNarrow, .addLogin, .addLoginInvalid, .editLogin, .connectOnePassword].contains(self)
     }
 
+    var server: Server {
+        Server(fixture: connection, bots: bots, chats: chats, groups: groups)
+    }
+
+    private var groups: GroupStore {
+        if [.groupChat, .groupChatPaused, .groupChatContext, .groupChatRoutine, .groupChatReply, .groupChatReplyPinned, .groupChatFiles, .groupWelcome, .groupInspector, .groupInspectorMembers, .sidebarCompact].contains(self) { return GroupStore(fixture: [Snapshot.fixtureRoom]) }
+        if [.inspectorRooms, .inspectorRoutines, .editRoutine, .sidebarRooms].contains(self) { return GroupStore(fixture: [Snapshot.fixtureRoom, Snapshot.fixtureRoomPair]) }
+        return GroupStore()
+    }
+
     var connection: Connection {
         let server = URL(string: "https://hermes.example.com")!
         if self == .loginUnreachable {

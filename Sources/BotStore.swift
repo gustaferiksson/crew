@@ -101,8 +101,9 @@ nonisolated struct Bot: Identifiable, Hashable, Sendable {
     var readRevision: Int?
     var workerActive: Date? = nil
     var provider: String? = nil
+    var server: String? = nil
 
-    var id: String { name }
+    var id: String { server.map { "\(name)@\($0)" } ?? name }
 
     var lastRead: ReadPosition? {
         guard let read = readPosition, let position = canonicalSession?.position, position.session == read.session else { return readPosition }
@@ -117,6 +118,12 @@ nonisolated struct Bot: Identifiable, Hashable, Sendable {
     var title: String {
         [meta.title, displayName].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.first { !$0.isEmpty }
             ?? (name == "default" ? "Hermes" : name)
+    }
+
+    func on(_ server: String?) -> Bot {
+        var bot = self
+        bot.server = server
+        return bot
     }
 
     var role: String? {
@@ -314,11 +321,11 @@ nonisolated struct ServerFiles {
     let roster: URL
     let photos: URL
     let chats: URL
-    let feedsExtensions: Bool
+    let server: String?
 
     init(server: String? = nil, support: URL = .applicationSupportDirectory, caches: URL = .cachesDirectory) {
         let folder = Bundle.main.bundleIdentifier ?? "dev.gustaf.crew"
-        feedsExtensions = server == nil
+        self.server = server
         guard let server else {
             roster = support.appending(path: "bots.json")
             #if os(iOS)
@@ -353,7 +360,7 @@ final class BotStore {
     private let cacheURL: URL?
     private let photoDirectory: URL?
     private let chatDirectory: URL?
-    private let feedsExtensions: Bool
+    private let server: String?
     private var photoRevisions: [Bot.ID: Int] = [:]
     private var previewPositions: [Bot.ID: ReadPosition] = [:]
     private var quietTails: [Bot.ID: (position: ReadPosition, rows: Int)] = [:]
@@ -379,11 +386,11 @@ final class BotStore {
     init(files: ServerFiles = ServerFiles()) {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .secondsSince1970
-        let cached = (try? Data(contentsOf: files.roster)).flatMap { try? decoder.decode([Bot].self, from: $0) }
+        let cached = (try? Data(contentsOf: files.roster)).flatMap { try? decoder.decode([Bot].self, from: $0) }?.map { $0.on(files.server) }
         self.cacheURL = files.roster
         self.photoDirectory = files.photos
         self.chatDirectory = files.chats
-        self.feedsExtensions = files.feedsExtensions
+        self.server = files.server
         self.bots = cached ?? []
         self.statuses = [:]
         self.isLoaded = cached != nil
@@ -397,7 +404,7 @@ final class BotStore {
         self.cacheURL = nil
         self.photoDirectory = nil
         self.chatDirectory = chatDirectory
-        self.feedsExtensions = false
+        self.server = nil
         self.bots = bots
         self.statuses = statuses
         self.isLoaded = true
@@ -583,7 +590,7 @@ final class BotStore {
             _ = try? await gateway.call("profiles.set_asset", AssetChange(name: name, data: photo, clear: nil), as: AssetReply.self)
             await reload(gateway)
         }
-        return name
+        return bots.first { $0.name == name }?.id ?? name
     }
 
     func delete(_ bot: Bot, via gateway: Gateway, urlSession: URLSession) async throws {
@@ -609,7 +616,7 @@ final class BotStore {
             let applied = try await gateway.call("profiles.configure", params, as: ConfigureReply.self).applied
             if applied.uiMeta == true, let revision = applied.uiMetaRevisions?["hermes-bots"] {
                 guard let index = bots.firstIndex(where: { $0.name == name }) else { return }
-                if photoRevisions[name] == bots[index].metaRevision ?? 0 { photoRevisions[name] = revision }
+                if photoRevisions[bots[index].id] == bots[index].metaRevision ?? 0 { photoRevisions[bots[index].id] = revision }
                 bots[index].meta = meta
                 bots[index].metaRevision = revision
                 saveCache()
@@ -655,7 +662,7 @@ final class BotStore {
         try? FileManager.default.removeItem(at: cacheURL)
         try? FileManager.default.removeItem(at: photoDirectory)
         #if os(iOS)
-        guard feedsExtensions else { return }
+        guard server == nil else { return }
         VoiceBot.cacheURL.map { try? FileManager.default.removeItem(at: $0) }
         WidgetCenter.shared.reloadTimelines(ofKind: PinnedGlance.widgetKind)
         publishToSiri([])
@@ -681,6 +688,7 @@ final class BotStore {
     }
 
     func apply(roster: [Bot]) {
+        let roster = roster.map { $0.on(server) }
         if !isLoaded { isLoaded = true }
         if roster != bots || !isRosterSaved {
             bots = roster
@@ -710,7 +718,7 @@ final class BotStore {
         try? FileManager.default.createDirectory(at: cacheURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? encoder.encode(bots).write(to: cacheURL, options: .atomic)
         #if os(iOS)
-        guard feedsExtensions, let voiceURL = VoiceBot.cacheURL else { return }
+        guard server == nil, let voiceURL = VoiceBot.cacheURL else { return }
         let voiceBots = bots.map { bot in
             let look = bot.meta.look(name: bot.name)
             let photo = bot.hasAvatar && bot.meta.imageKind != "shape"

@@ -20,7 +20,8 @@ struct TeammateWaitsCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(shown) { row in
-                        TeammateWaitRow(row: row, teammate: row.teammate(in: bots, sender: sender), photo: photos[row.target], now: context.date, open: open) { dismiss(row.id) }
+                        let teammate = row.teammate(in: bots, sender: sender)
+                        TeammateWaitRow(row: row, teammate: teammate, photo: teammate.flatMap { photos[$0.id] }, now: context.date, open: open) { dismiss(row.id) }
                     }
                 }
                 .opacity(isStale ? 0.6 : 1)

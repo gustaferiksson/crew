@@ -15,6 +15,19 @@ nonisolated func readKeychain(account: String) -> Data? {
     return result as? Data
 }
 
+nonisolated func keychainAccounts() -> [String] {
+    let query: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword,
+        kSecAttrService: "dev.gustaf.crew",
+        kSecUseDataProtectionKeychain: true,
+        kSecReturnAttributes: true,
+        kSecMatchLimit: kSecMatchLimitAll,
+    ]
+    var result: CFTypeRef?
+    guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let items = result as? [[String: Any]] else { return [] }
+    return items.compactMap { $0[kSecAttrAccount as String] as? String }
+}
+
 nonisolated func saveKeychain(_ data: Data, account: String) throws {
     let query: [CFString: Any] = [
         kSecClass: kSecClassGenericPassword,

@@ -14,7 +14,7 @@ import Testing
         #expect(files.roster == root.appending(path: "bots.json"))
         #expect(files.photos == root.appending(path: "avatars"))
         #expect(files.chats.lastPathComponent == "transcripts")
-        #expect(files.feedsExtensions)
+        #expect(files.server == nil)
     }
 
     @Test func signingOutOfOneServerKeepsTheOthersBots() throws {

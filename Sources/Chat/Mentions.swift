@@ -71,8 +71,8 @@ extension ToolCall {
     }
 }
 
-nonisolated func mentionExchange(with bot: Bot.ID, from turn: Turn.ID, in transcript: Transcript) -> MentionExchange? {
-    let handle = bot.lowercased()
+nonisolated func mentionExchange(with profile: String, from turn: Turn.ID, in transcript: Transcript) -> MentionExchange? {
+    let handle = profile.lowercased()
     guard let start = transcript.turns.firstIndex(where: { $0.id == turn }),
           let match = MessageAgentCall.all(in: transcript.turns[start]).last(where: { $0.target == handle })
     else { return nil }

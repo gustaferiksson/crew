@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AppTasks: ViewModifier {
-    let server: Server
+    let servers: Servers
     let scenePhase: ScenePhase
 
     @Environment(PushCenter.self) private var push
@@ -17,7 +17,11 @@ struct AppTasks: ViewModifier {
             .onAppear { scenes.take(scene) }
             .onDisappear { scenes.release(scene) }
             .onChange(of: scenes.owner) { scenes.claim(scene) }
-            .modifier(ServerTasks(server: server, owns: owns, scenePhase: scenePhase))
+            .background {
+                ForEach(servers.all) { server in
+                    Color.clear.modifier(ServerTasks(server: server, owns: owns, scenePhase: scenePhase))
+                }
+            }
             .onChange(of: scenePhase) { _, new in
                 guard owns, new == .active, Snapshot.requested == nil else { return }
                 Task { await push.removeStalePayments() }
@@ -27,12 +31,12 @@ struct AppTasks: ViewModifier {
                 guard let route else { return }
                 guard scenes.chatWindows.contains(route.selectionID) else { return openWindow(id: "main") }
                 push.pendingRoute = nil
-                if route.kind == "payment", let requestID = route.requestID { server.chats.expectPayment(requestID, for: route.profile) }
+                if route.kind == "payment", let requestID = route.requestID { servers.server(of: route.selectionID).chats.expectPayment(requestID, for: route.profile) }
                 openWindow(value: route.profile)
             }
             .task(id: owns) {
                 guard owns else { return }
-                await Snapshot.signOutAfterChatWindow(server.connection, scenes)
+                await Snapshot.signOutAfterChatWindow(servers.all[0].connection, scenes)
             }
             #endif
     }

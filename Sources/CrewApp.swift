@@ -7,12 +7,7 @@ struct CrewApp: App {
     #else
     @NSApplicationDelegateAdaptor private var appDelegate: AppDelegate
     #endif
-    @State private var server = Server(
-        connection: Snapshot.requested?.connection ?? Connection(),
-        bots: Snapshot.requested?.bots ?? BotStore(),
-        chats: Snapshot.requested?.chats ?? ChatSessions(),
-        groups: [.groupChat, .groupChatPaused, .groupChatContext, .groupChatRoutine, .groupChatReply, .groupChatReplyPinned, .groupChatFiles, .groupWelcome, .groupInspector, .groupInspectorMembers, .sidebarCompact].contains(Snapshot.requested) ? GroupStore(fixture: [Snapshot.fixtureRoom]) : [.inspectorRooms, .inspectorRoutines, .editRoutine, .sidebarRooms].contains(Snapshot.requested) ? GroupStore(fixture: [Snapshot.fixtureRoom, Snapshot.fixtureRoomPair]) : GroupStore()
-    )
+    @State private var servers = Snapshot.requested.map { Servers(fixture: [$0.server]) } ?? Servers()
     @State private var drafts = Snapshot.requested?.drafts ?? .shared
     @State private var dismissedDeliveries = Snapshot.requested == nil ? DismissedDeliveries() : DismissedDeliveries(fileURL: nil)
     @State private var pins = Snapshot.requested == nil ? ChatPins.shared : ChatPins(fixture: Snapshot.requested == .chatA2UIPinnedSheet ? ["default": ChatPins.Pin(seen: ChatPins.Seen(fingerprint: "", finishedAt: .distantFuture), pinned: "party-list")] : [:])
@@ -42,7 +37,7 @@ struct CrewApp: App {
                 UpdateMenuItems(updater: appDelegate.updater)
             }
             CommandGroup(replacing: .newItem) {
-                NewChatCommands(connection: server.connection, groups: server.groups, scenes: scenes)
+                NewChatCommands(connection: servers.all[0].connection, groups: servers.all[0].groups, scenes: scenes)
                 Divider()
                 OpenChatWindowCommand()
             }
@@ -54,7 +49,7 @@ struct CrewApp: App {
             }
         }
         WindowGroup("Chat", for: Bot.ID.self) { $id in
-            crewEnvironment(BotChatWindow(id: id))
+            crewEnvironment(BotChatWindow(id: id), server: id.map(servers.server(of:)))
         }
         .defaultSize(width: 560, height: 640)
         .commandsRemoved()
@@ -73,9 +68,10 @@ struct CrewApp: App {
         #endif
     }
 
-    private func crewEnvironment(_ content: some View) -> some View {
-        content
-            .modifier(AppTasks(server: server, scenePhase: scenePhase))
+    private func crewEnvironment(_ content: some View, server: Server? = nil) -> some View {
+        let server = server ?? servers.all[0]
+        return content
+            .modifier(AppTasks(servers: servers, scenePhase: scenePhase))
             .environment(server.connection)
             .environment(server.bots)
             .environment(server.chats)

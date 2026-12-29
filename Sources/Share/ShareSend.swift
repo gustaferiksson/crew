@@ -15,7 +15,7 @@ nonisolated func share(_ message: String, attachments: [Attachment], to bot: Voi
     do {
         let (_, snapshot) = try await openBotChat(bot.session.map(StoredSessionID.init(rawValue:)), profile: bot.name, via: gateway)
         guard snapshot.running != true || attachments.isEmpty else {
-            throw ShareFailure(errorDescription: String(localized: "\(bot.title) is busy. Try again when it's done."))
+            throw ShareFailure(errorDescription: String(localized: "\(bot.label) is busy. Try again when it's done."))
         }
         try await submitPrompt(message, attachments: attachments, in: snapshot.sessionID, profile: bot.name, via: gateway)
     } catch {

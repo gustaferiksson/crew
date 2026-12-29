@@ -10,6 +10,7 @@ With one server the only addition is Add Server in the account settings: no serv
 - **Which server is which** is the Hermes `install_id`, not the address. Signing in to one that is already there is refused as already added.
 - **Bot identity:** the first server's bots keep today's id (the profile name), an added server's bots get `<profile>@<install_id>`. Drafts, pins, card state, widgets and restored Mac windows therefore stay valid with no migration. Calls to Hermes always send the profile name, never the id.
 - **Files:** the first server keeps every path and the Keychain account it has today. An added server writes under `servers/<install_id>/` and its own Keychain account. Signing out of one server never touches another's.
+- **The app group's bot list** (`voice-bots.json`, read by the share sheet, Siri, voice and widgets) holds the bots of every server, and each server replaces only its own.
 - **Pins, sections, hidden and read state** already live in each server's own `ui_meta`, so they need no work.
 
 ## Surfaces

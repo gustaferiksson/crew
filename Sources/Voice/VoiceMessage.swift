@@ -39,7 +39,7 @@ final class VoiceMessage {
         self.state = state
     }
 
-    func toggle(_ name: String?) async -> VoiceStart {
+    func toggle(_ botID: String?) async -> VoiceStart {
         voiceLog.notice("toggle, recording: \(self.recording != nil, privacy: .public)")
         if recording != nil {
             await send()
@@ -50,11 +50,13 @@ final class VoiceMessage {
             return .started
         }
         await cancel()
-        guard let (stored, urlSession) = restoredURLSession() else {
+        let bot = VoiceBot.choose(botID, from: VoiceBot.cached())
+        let server = bot?.server ?? botID?.split(separator: "@", maxSplits: 1).dropFirst().first.map(String.init)
+        guard let (stored, urlSession) = restoredURLSession(on: server) else {
             voiceLog.notice("no stored session")
             return .needsCrew(String(localized: "Sign in to Crew first."))
         }
-        guard let bot = VoiceBot.choose(name, from: VoiceBot.cached()) else {
+        guard let bot else {
             voiceLog.notice("no cached bots")
             return .needsCrew(String(localized: "Open Crew to load your bots."))
         }
@@ -91,8 +93,8 @@ final class VoiceMessage {
         return .started
     }
 
-    func showFailure(_ message: String, for name: String?) {
-        guard activity == nil, let bot = VoiceBot.choose(name, from: VoiceBot.cached()) else { return }
+    func showFailure(_ message: String, for botID: String?) {
+        guard activity == nil, let bot = VoiceBot.choose(botID, from: VoiceBot.cached()) else { return }
         let failed = VoiceAttributes(bot: bot, startedAt: .now)
         do {
             activity = try Activity.request(attributes: failed, content: ActivityContent(state: .init(phase: .failed, failure: message), staleDate: nil)).id
@@ -117,12 +119,12 @@ final class VoiceMessage {
         guard !text.isEmpty else {
             return await finish(id, showing: .init(phase: .failed, failure: String(localized: "Crew didn't hear anything.")))
         }
-        let draft = ChatDrafts.shared.text(for: bot.name)
-        ChatDrafts.shared.update(bot.name, to: [draft, text].filter { !$0.isEmpty }.joined(separator: "\n"))
+        let draft = ChatDrafts.shared.text(for: bot.id)
+        ChatDrafts.shared.update(bot.id, to: [draft, text].filter { !$0.isEmpty }.joined(separator: "\n"))
         guard await submit(text, to: bot, on: server, with: urlSession) else {
             return await show(.init(phase: .failed, failure: String(localized: "Couldn't send. It's saved as a draft.")), on: id)
         }
-        ChatDrafts.shared.update(bot.name, to: draft)
+        ChatDrafts.shared.update(bot.id, to: draft)
         await finish(id, showing: .init(phase: .sent))
     }
 

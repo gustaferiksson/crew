@@ -11,19 +11,31 @@ nonisolated struct BotEntity: IndexedEntity, Equatable {
 
     let id: String
     let title: String
+    var synonyms: [String] = []
 
     var displayRepresentation: DisplayRepresentation {
-        DisplayRepresentation(title: "\(title)")
+        DisplayRepresentation(title: "\(title)", synonyms: synonyms.map { "\($0)" })
+    }
+}
+
+nonisolated extension BotEntity {
+    init(_ bot: VoiceBot) {
+        self.init(id: bot.id, title: bot.label, synonyms: bot.serverName.map { [bot.title, "\(bot.title) \($0)"] } ?? [])
     }
 }
 
 nonisolated struct BotEntityQuery: EntityQuery {
     func entities(for identifiers: [String]) async throws -> [BotEntity] {
-        VoiceBot.cached().filter { identifiers.contains($0.name) }.map { BotEntity(id: $0.name, title: $0.title) }
+        let bots = VoiceBot.cached()
+        return identifiers.compactMap { id in
+            if let bot = bots.first(where: { $0.id == id }) { return BotEntity(bot) }
+            let isSignedOut = !bots.isEmpty && VoiceBot.onServer(of: id, in: bots).isEmpty
+            return isSignedOut ? BotEntity(id: id, title: String(id.prefix { $0 != "@" })) : nil
+        }
     }
 
     func suggestedEntities() async throws -> [BotEntity] {
-        VoiceBot.cached().filter { !$0.hidden }.map { BotEntity(id: $0.name, title: $0.title) }
+        VoiceBot.cached().filter { !$0.hidden }.map(BotEntity.init)
     }
 }
 
@@ -207,7 +219,7 @@ struct VoiceSummary: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(attributes.bot.title)
+            Text(attributes.bot.label)
                 .font(.headline)
                 .lineLimit(1)
             VoiceStatus(attributes: attributes, state: state)
@@ -259,7 +271,7 @@ struct VoiceExpandedBottom: View {
     var body: some View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
-                Text(attributes.bot.title)
+                Text(attributes.bot.label)
                     .font(.headline)
                     .lineLimit(1)
                 if state.phase != .recording {

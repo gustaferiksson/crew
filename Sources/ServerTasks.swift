@@ -39,6 +39,12 @@ struct ServerTasks: ViewModifier {
                 guard owns else { return }
                 server.chats.sync(with: server.bots.bots, statuses: server.bots.liveStatuses)
             }
+            #if os(iOS)
+            .onChange(of: isLive && server.bots.isLoaded ? server.bots.voiceBots(on: server.name) : nil, initial: true) { _, bots in
+                guard let bots else { return }
+                publish(bots, of: server.key)
+            }
+            #endif
             .onChange(of: server.bots.liveStatuses) {
                 guard owns else { return }
                 server.chats.sync(with: server.bots.bots, statuses: server.bots.liveStatuses)

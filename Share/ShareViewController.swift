@@ -7,13 +7,13 @@ final class ShareViewController: UIViewController {
         super.viewDidLoad()
         let context = extensionContext
         let inputs = context?.inputItems.compactMap { $0 as? NSExtensionItem } ?? []
-        let restored = restoredURLSession()
+        let bots = VoiceBot.cached()
         let sheet = ShareSheet(
-            bots: VoiceBot.cached(),
-            isSignedIn: restored != nil,
+            bots: bots,
+            isSignedIn: ([nil] + bots.map(\.server)).contains { restoredURLSession(on: $0) != nil },
             load: { try await Self.items(in: inputs) },
             send: { message, attachments, bot in
-                guard let (stored, urlSession) = restored else { throw HermesError.unauthorized }
+                guard let (stored, urlSession) = restoredURLSession(on: bot.server) else { throw HermesError.unauthorized }
                 try await share(message, attachments: attachments, to: bot, on: stored.server, with: urlSession)
                 context?.completeRequest(returningItems: nil)
             },

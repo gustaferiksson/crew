@@ -8,7 +8,7 @@ private func bot(_ name: String, model: String? = nil, provider: String? = nil, 
     return bot
 }
 
-private final class Server {
+private final class FakeServer {
     var calls: [(bot: String, confirmation: ModelConfirmation)] = []
     var failing: [String: String] = [:]
     var asks: Set<String> = []
@@ -27,7 +27,7 @@ private final class Server {
     var names: [String] { calls.map(\.bot) }
 }
 
-@MainActor private func run(_ bots: [Bot], on server: Server, roster: (() -> [Bot])? = nil) async -> ModelForAllBots {
+@MainActor private func run(_ bots: [Bot], on server: FakeServer, roster: (() -> [Bot])? = nil) async -> ModelForAllBots {
     let run = ModelForAllBots()
     run.choice = choice
     await run.start(on: bots, apply: server.apply, roster: roster ?? { bots })
@@ -35,7 +35,7 @@ private final class Server {
 }
 
 @MainActor @Test func everyBotChangesWithTheDefaultBotFirst() async {
-    let server = Server()
+    let server = FakeServer()
     let result = await run([bot("ada"), bot("default", isDefault: true), bot("scout")], on: server)
 
     #expect(server.names == ["default", "ada", "scout"])
@@ -44,7 +44,7 @@ private final class Server {
 }
 
 @MainActor @Test func hiddenBotsAndBotsAlreadyOnTheModelAreSkipped() async {
-    let server = Server()
+    let server = FakeServer()
     let bots = [
         bot("ada"), bot("ghost", hidden: true), bot("same", model: "gpt-6-astra", provider: "openai-codex"),
         bot("otherProvider", model: "gpt-6-astra", provider: "nous"), bot("unknown", model: "gpt-6-astra"),
@@ -55,14 +55,14 @@ private final class Server {
 }
 
 @MainActor @Test func aHiddenDefaultBotStillChanges() async {
-    let server = Server()
+    let server = FakeServer()
     _ = await run([bot("ada"), bot("default", isDefault: true, hidden: true)], on: server)
 
     #expect(server.names == ["default", "ada"])
 }
 
 @MainActor @Test func aFailedBotIsReportedAndTryAgainResendsOnlyIt() async {
-    let server = Server()
+    let server = FakeServer()
     server.failing["vera"] = "Model not available for this bot."
     let bots = [bot("ada"), bot("vera"), bot("scout")]
     let result = await run(bots, on: server)
@@ -80,7 +80,7 @@ private final class Server {
 }
 
 @MainActor @Test func aConfirmationFromTheFirstBotWritesNothingUntilConfirmed() async {
-    let server = Server()
+    let server = FakeServer()
     server.asks = ["ada", "scout"]
     let bots = [bot("ada"), bot("vera"), bot("scout")]
     let result = await run(bots, on: server)
@@ -95,7 +95,7 @@ private final class Server {
 }
 
 @MainActor @Test func aLaterBotAskingAgainFailsThatBotOnly() async {
-    let server = Server()
+    let server = FakeServer()
     server.asks = ["scout"]
     let result = await run([bot("ada"), bot("scout"), bot("vera")], on: server)
 
@@ -105,7 +105,7 @@ private final class Server {
 }
 
 @MainActor @Test func stoppingFinishesTheBotInFlightThenHalts() async {
-    let server = Server()
+    let server = FakeServer()
     let run = ModelForAllBots()
     run.choice = choice
     server.onCall = { if $0 == "scout" { run.stop() } }
@@ -133,7 +133,7 @@ private final class Server {
 }
 
 @MainActor @Test func botsAddedDuringTheRunAreCountedButNotChanged() async {
-    let server = Server()
+    let server = FakeServer()
     let bots = [bot("ada"), bot("scout")]
     let result = await run(bots, on: server, roster: { bots + [bot("new"), bot("hiddenNew", hidden: true)] })
 

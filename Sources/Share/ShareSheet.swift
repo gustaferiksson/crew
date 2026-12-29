@@ -14,7 +14,7 @@ struct ShareSheet: View {
     @State private var problem: String?
     @State private var failure: String?
     @State private var note = ""
-    @State private var botName: String
+    @State private var botID: VoiceBot.ID
     @State private var isSending = false
     @FocusState private var isNoteFocused: Bool
 
@@ -24,7 +24,7 @@ struct ShareSheet: View {
         self.load = load
         self.send = send
         self.cancel = cancel
-        _botName = State(initialValue: VoiceBot.choose(nil, from: bots)?.name ?? "")
+        _botID = State(initialValue: VoiceBot.choose(nil, from: bots)?.id ?? "")
     }
 
     private var listed: [VoiceBot] {
@@ -36,7 +36,7 @@ struct ShareSheet: View {
     }
 
     private var canSend: Bool {
-        items != nil && problem == nil && !isSending && listed.contains { $0.name == botName } && (!message.isEmpty || !attachments.isEmpty)
+        items != nil && problem == nil && !isSending && listed.contains { $0.id == botID } && (!message.isEmpty || !attachments.isEmpty)
     }
 
     var body: some View {
@@ -74,14 +74,14 @@ struct ShareSheet: View {
     private var compose: some View {
         Form {
             Section {
-                Picker("To", selection: $botName) {
-                    ForEach(listed, id: \.name) { bot in
+                Picker("To", selection: $botID) {
+                    ForEach(listed) { bot in
                         Label {
-                            Text(bot.title)
+                            Text(bot.label)
                         } icon: {
                             VoiceAvatar(bot: bot, size: 28)
                         }
-                        .tag(bot.name)
+                        .tag(bot.id)
                     }
                 }
                 .pickerStyle(.navigationLink)
@@ -127,7 +127,7 @@ struct ShareSheet: View {
     }
 
     private func sendItems() async {
-        guard canSend, let bot = listed.first(where: { $0.name == botName }) else { return }
+        guard canSend, let bot = listed.first(where: { $0.id == botID }) else { return }
         isSending = true
         failure = nil
         do {

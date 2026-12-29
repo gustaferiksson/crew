@@ -216,7 +216,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         }
         if let live = liveTurn, let done = transcript.turns.first(where: { $0.id == live }), done.status != .streaming {
             liveTurn = nil
-            if let profile { Speaker.shared.readAloud(done, profile: profile, from: botName) }
+            if let botID { Speaker.shared.readAloud(done, profile: botID, from: botName) }
         }
         if let turn = transcript.turns.last(where: { $0.pending == nil }), turn.status == .streaming { liveTurn = turn.id }
     }
@@ -308,7 +308,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
             reveal: reveal,
             timestampWidth: timestampWidth,
             mentionable: mentionable,
-            profile: profile,
+            profile: speaker?.id ?? turn.speaker ?? botID,
             speakerName: speaker?.title ?? turn.speaker ?? botName,
             isExpanded: expansion.turns.contains(turn.id),
             expandedWork: expansion.work.filter { id in turn.work.contains { $0.id == id } },
@@ -510,9 +510,13 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
         }
     }
 
+    private var botID: Bot.ID? {
+        bots.bots.first { $0.name == profile }?.id ?? profile
+    }
+
     private var isRecordingHere: Bool {
         #if os(iOS)
-        VoiceMessage.shared.attributes?.bot.name == profile
+        VoiceMessage.shared.attributes?.bot.id == botID
         #else
         false
         #endif
@@ -618,7 +622,7 @@ struct ChatView<Avatar: View, EmptyState: View>: View {
                     #endif
                 }
                 #if os(iOS)
-                if let voice = VoiceMessage.shared.attributes, voice.bot.name == profile {
+                if let voice = VoiceMessage.shared.attributes, voice.bot.id == botID {
                     VoiceComposer(voice: .shared)
                 } else {
                     if VoiceMessage.shared.attributes != nil {
@@ -755,7 +759,7 @@ struct TurnView: View {
                     ReplyText(source: a2uiFenced(answer))
                         .environment(\.surfaces, surfaces)
                         .padding(12)
-                        .modifier(MessageMenu(text: answer, shape: .rect(cornerRadius: 18), speech: turn.status == .streaming ? nil : ("\(turn.id)-answer", turn.speaker ?? profile, speakerName)))
+                        .modifier(MessageMenu(text: answer, shape: .rect(cornerRadius: 18), speech: turn.status == .streaming ? nil : ("\(turn.id)-answer", profile, speakerName)))
                         .padding(-12)
                         .modifier(Timestamp(date: turn.startedAt, reveal: reveal, width: timestampWidth))
                 }
@@ -782,7 +786,7 @@ struct TurnView: View {
                     ReplyText(source: a2uiFenced(turn.reply))
                         .environment(\.surfaces, surfaces)
                         .padding(12)
-                        .modifier(MessageMenu(text: turn.reply, shape: .rect(cornerRadius: 18), speech: turn.status == .streaming ? nil : ("\(turn.id)-reply", turn.speaker ?? profile, speakerName)))
+                        .modifier(MessageMenu(text: turn.reply, shape: .rect(cornerRadius: 18), speech: turn.status == .streaming ? nil : ("\(turn.id)-reply", profile, speakerName)))
                         .environment(\.reactionTarget, reactionTarget(on: .reply))
                         .padding(-12)
                         .modifier(Timestamp(date: turn.finishedAt ?? turn.startedAt, reveal: reveal, width: timestampWidth))

@@ -162,7 +162,7 @@ do {
         try await store.move(created, to: SectionTag(id: "sec-probe", name: "Crew Probe Section"), via: gateway)
         await store.reload(gateway)
         check(bot(original)?.meta.sectionID == "sec-probe" && bot(original)?.meta.sectionName == "Crew Probe Section", "move: section persisted")
-        check(store.sectionTags.contains(SectionTag(id: "sec-probe", name: "Crew Probe Section")), "move: section listed")
+        check(store.list.sectionTags.contains(SectionTag(id: "sec-probe", name: "Crew Probe Section")), "move: section listed")
     }
     if let filed = bot(original) {
         try await store.move(filed, to: nil, via: gateway)
@@ -172,13 +172,13 @@ do {
     if let shown = bot(original) {
         try await store.toggleHidden(shown, via: gateway)
         await store.reload(gateway)
-        check(bot(original)?.meta.hidden == true && store.hiddenBots.contains { $0.name == original }, "hide: hermes-bots.hidden persisted, in Hidden")
-        check(!store.sections.flatMap(\.bots).contains { $0.name == original } && bot(original)?.meta.title == "Crew Probe", "hide: out of the list, look kept")
+        check(bot(original)?.meta.hidden == true && store.list.hidden.contains { $0.name == original }, "hide: hermes-bots.hidden persisted, in Hidden")
+        check(!store.list.sections.flatMap(\.bots).contains { $0.name == original } && bot(original)?.meta.title == "Crew Probe", "hide: out of the list, look kept")
     }
     if let hidden = bot(original) {
         try await store.toggleHidden(hidden, via: gateway)
         await store.reload(gateway)
-        check(bot(original)?.meta.hidden == false && store.sections.flatMap(\.bots).contains { $0.name == original }, "unhide: back in the list")
+        check(bot(original)?.meta.hidden == false && store.list.sections.flatMap(\.bots).contains { $0.name == original }, "unhide: back in the list")
     }
 } catch {
     failures.append("error: \(error)")

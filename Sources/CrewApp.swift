@@ -37,7 +37,7 @@ struct CrewApp: App {
                 UpdateMenuItems(updater: appDelegate.updater)
             }
             CommandGroup(replacing: .newItem) {
-                NewChatCommands(connection: servers.all[0].connection, groups: servers.all[0].groups, scenes: scenes)
+                NewChatCommands(servers: servers, scenes: scenes)
                 Divider()
                 OpenChatWindowCommand()
             }
@@ -69,14 +69,10 @@ struct CrewApp: App {
     }
 
     private func crewEnvironment(_ content: some View, server: Server? = nil) -> some View {
-        let server = server ?? servers.all[0]
-        return content
+        content
             .modifier(AppTasks(servers: servers, scenePhase: scenePhase))
+            .server(server ?? servers.all[0])
             .environment(servers)
-            .environment(server.connection)
-            .environment(server.bots)
-            .environment(server.chats)
-            .environment(server.groups)
             .environment(drafts)
             .environment(pins)
             .environment(dismissedDeliveries)

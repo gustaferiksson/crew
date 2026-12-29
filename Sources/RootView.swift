@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
-    @Environment(Connection.self) private var connection
+    @Environment(Servers.self) private var servers
 
     var body: some View {
         Group {
@@ -56,8 +56,12 @@ struct RootView: View {
                 NewBotAdvancedFixture()
             } else if let snapshot = Snapshot.requested, [.modelForAllBots, .modelForAllBotsRunning, .modelForAllBotsFailed, .modelForAllBotsOne].contains(snapshot) {
                 ModelForAllBotsFixture(snapshot: snapshot)
+            } else if Snapshot.requested == .newBotServers {
+                NewBotSheet(server: .constant(servers.all[0].id)) { _ in }
+            } else if Snapshot.requested == .addServer {
+                ServerLoginSheet(server: nil)
             } else if Snapshot.requested == .newGroup {
-                NewGroupSheet { _ in }
+                NewGroupSheet(server: .constant(nil)) { _ in }
             } else if [.groupChat, .groupChatPaused, .groupChatContext, .groupChatRoutine, .groupChatReply, .groupChatReplyPinned, .groupChatFiles, .groupWelcome].contains(Snapshot.requested) {
                 GroupChatFixtureScreen()
             } else if [.groupInspector, .groupInspectorMembers].contains(Snapshot.requested) {
@@ -73,8 +77,9 @@ struct RootView: View {
                 NotificationSettings()
                     .environment(Snapshot.fixturePush)
                 #endif
-            } else if connection.state == .signedOut {
-                LoginView()
+            } else if servers.isSignedOut {
+                LoginView(server: servers.all[0])
+                    .id(servers.all[0].id)
             } else {
                 BotsView()
             }

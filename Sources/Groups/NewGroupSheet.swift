@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct NewGroupSheet: View {
+    @Binding var server: Server.ID?
     let onCreated: (Room) -> Void
 
     @Environment(Connection.self) private var connection
@@ -22,7 +23,7 @@ struct NewGroupSheet: View {
     }
 
     private var canCreate: Bool {
-        (2...6).contains(members.count) && !isCreating && connection.state == .connected
+        (2...6).contains(members.count) && !isCreating && connection.state == .connected && groups.isSupported
     }
 
     var body: some View {
@@ -46,6 +47,7 @@ struct NewGroupSheet: View {
                             .symbolRenderingMode(.multicolor)
                     }
                 }
+                ServerPicker(selection: $server, needsRooms: true)
                 Section("Name") {
                     TextField("Name", text: $name, prompt: Text(resolvedName.isEmpty ? String(localized: "Room Name") : resolvedName))
                 }
@@ -102,6 +104,7 @@ struct NewGroupSheet: View {
             }
         }
         .interactiveDismissDisabled(isCreating)
+        .onChange(of: server) { picked = [] }
         #if os(macOS)
         .frame(minWidth: 440, idealHeight: 600)
         #endif

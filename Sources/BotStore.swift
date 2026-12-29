@@ -396,12 +396,12 @@ final class BotStore {
         Task { adopt(await Self.readCachedChats(in: files.chats)) }
     }
 
-    init(fixture bots: [Bot], statuses: [Bot.ID: BotStatus], photos: [Bot.ID: Image] = [:], chatDirectory: URL? = nil) {
+    init(fixture bots: [Bot], statuses: [Bot.ID: BotStatus], photos: [Bot.ID: Image] = [:], chatDirectory: URL? = nil, server: String? = nil) {
         self.cacheURL = nil
         self.photoDirectory = nil
         self.chatDirectory = chatDirectory
-        self.server = nil
-        self.bots = bots
+        self.server = server
+        self.bots = bots.map { $0.on(server) }
         self.statuses = statuses
         self.isLoaded = true
         self.photos = photos
@@ -409,43 +409,7 @@ final class BotStore {
         Task { adopt(await Self.readCachedChats(in: chatDirectory)) }
     }
 
-    var favourites: [Bot] {
-        ranked.filter { $0.meta.pinned == true && $0.meta.hidden != true }.sorted { ($0.meta.pinOrder ?? .max) < ($1.meta.pinOrder ?? .max) }
-    }
-
-    var hiddenBots: [Bot] {
-        ranked.filter { $0.meta.hidden == true }
-    }
-
-    var hasUnreadHidden: Bool {
-        hiddenBots.contains { statuses[$0.id] == .unread }
-    }
-
-    var sections: [BotSection] {
-        let listed = ranked.filter { $0.meta.pinned != true && $0.meta.hidden != true }
-        let isFiled = { (bot: Bot) in bot.meta.sectionID?.isEmpty == false && bot.meta.sectionName?.isEmpty == false }
-        let filed = Dictionary(grouping: listed.filter(isFiled)) { $0.meta.sectionID ?? "" }
-        let named = filed
-            .map { BotSection(id: $0.key, name: $0.value.first?.meta.sectionName, bots: $0.value) }
-            .sorted { ($0.name ?? "").localizedStandardCompare($1.name ?? "") == .orderedAscending }
-        let unfiled = listed.filter { !isFiled($0) }
-        guard !unfiled.isEmpty else { return named }
-        return named + [BotSection(id: "", name: named.isEmpty ? nil : String(localized: "Other"), bots: unfiled)]
-    }
-
-    private var ranked: [Bot] {
-        let rank = { (bot: Bot) -> Int in
-            let status = self.statuses[bot.id] ?? .idle
-            if case .waiting = status { return 3 }
-            if status == .working { return 2 }
-            return status == .unread ? 1 : 0
-        }
-        return bots
-            .sorted { lhs, rhs in
-                guard rank(lhs) == rank(rhs) else { return rank(lhs) > rank(rhs) }
-                return (lhs.canonicalSession?.lastActive ?? .distantPast) > (rhs.canonicalSession?.lastActive ?? .distantPast)
-            }
-    }
+    var list: BotList { BotList(bots: bots, statuses: statuses) }
 
     func run(_ gateway: Gateway, urlSession: URLSession) async {
         self.gateway = gateway
@@ -515,14 +479,6 @@ final class BotStore {
         return false
     }
 
-    var sectionTags: [SectionTag] {
-        Set(bots.compactMap { bot in
-            guard let id = bot.meta.sectionID, let name = bot.meta.sectionName, !id.isEmpty, !name.isEmpty else { return nil }
-            return SectionTag(id: id, name: name)
-        })
-        .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
-    }
-
     func togglePin(_ bot: Bot, via gateway: Gateway) async throws {
         let pinned = bot.meta.pinned != true
         try await updateMeta(of: bot.name, via: gateway) {
@@ -532,7 +488,7 @@ final class BotStore {
     }
 
     func moveFavourite(_ bot: Bot, to target: Bot, via gateway: Gateway) async throws {
-        var order = favourites
+        var order = list.favourites
         guard let from = order.firstIndex(where: { $0.id == bot.id }), let to = order.firstIndex(where: { $0.id == target.id }), from != to else { return }
 
         order.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
@@ -747,7 +703,7 @@ final class BotStore {
 
     func refreshPreviews(from server: URL, with urlSession: URLSession) async {
         let generation = self.generation
-        let listed = favourites + sections.flatMap(\.bots)
+        let listed = list.favourites + list.sections.flatMap(\.bots)
         let cached = Set(listed.prefix(Self.cachedChatLimit).map(\.id))
         for bot in listed.filter({ cached.contains($0.id) }) + bots.filter({ !cached.contains($0.id) }) {
             guard let session = bot.canonicalSession, let position = session.position else { continue }

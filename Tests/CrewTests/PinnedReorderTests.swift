@@ -28,7 +28,7 @@ private func bot(_ name: String, minutesAgo: Double, _ meta: BotMeta) -> Bot {
         bot("quill", minutesAgo: 5, BotMeta(pinned: true)),
         bot("shade", minutesAgo: 2, BotMeta(pinned: true, pinOrder: 2, hidden: true)),
     ], statuses: [:])
-    #expect(store.favourites.map(\.id) == ["forge", "ada", "quill"])
+    #expect(store.list.favourites.map(\.id) == ["forge", "ada", "quill"])
 }
 
 @MainActor @Test func theOrderRoundTripsThroughTheMetaTheServerKeepsAndKeepsDesktopKeys() throws {

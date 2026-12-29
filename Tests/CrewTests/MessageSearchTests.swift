@@ -140,19 +140,19 @@ private nonisolated struct HistoryPage: Decodable {
         #expect(!MessageSearch.isSearchable(" b "))
         #expect(MessageSearch.isSearchable("bo"))
         let search = MessageSearch()
-        await search.run("boat", in: [crewTest], on: nil, with: .shared)
+        await search.run("boat", in: [SearchScope(bots: [crewTest], server: nil, urlSession: .shared)])
         #expect(search.phase == .offline)
         #expect(search.hits.isEmpty)
-        await search.run("b", in: [crewTest], on: nil, with: .shared)
+        await search.run("b", in: [SearchScope(bots: [crewTest], server: nil, urlSession: .shared)])
         #expect(search.phase == .idle)
     }
 
     @Test func fixtureSearchFiltersByQuery() async throws {
         let boat = try #require(MessageHit(bot: crewTest, match: match("The >>>boat<<< leaves", role: "assistant")))
         let search = MessageSearch(fixture: [boat])
-        await search.run("boat", in: [], on: nil, with: .shared)
+        await search.run("boat", in: [SearchScope(bots: [], server: nil, urlSession: .shared)])
         #expect(search.hits == [boat])
-        await search.run("train", in: [], on: nil, with: .shared)
+        await search.run("train", in: [SearchScope(bots: [], server: nil, urlSession: .shared)])
         #expect(search.hits.isEmpty)
         #expect(search.phase == .done)
     }
@@ -163,7 +163,7 @@ private nonisolated struct HistoryPage: Decodable {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [WeatherSearchFixture.self]
         let search = MessageSearch()
-        await search.run("weather", in: [hidden], on: URL(string: "https://hermes.invalid"), with: URLSession(configuration: configuration))
+        await search.run("weather", in: [SearchScope(bots: [hidden], server: URL(string: "https://hermes.invalid"), urlSession: URLSession(configuration: configuration))])
         #expect(search.searched == 1)
         #expect(search.hits.count == 4)
         #expect(search.hits.allSatisfy { $0.bot == hidden.id })

@@ -2,18 +2,18 @@
 import SwiftUI
 
 struct NewChatCommands: View {
-    let connection: Connection
-    let groups: GroupStore
+    let servers: Servers
     let scenes: Scenes
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
+        let online = servers.all.filter { $0.connection.state == .connected }
         Button("New Bot…") { open(.bot) }
             .keyboardShortcut("n")
-            .disabled(connection.state != .connected)
+            .disabled(online.isEmpty)
         Button("New Room…") { open(.group) }
             .keyboardShortcut("n", modifiers: [.command, .shift])
-            .disabled(connection.state != .connected || !groups.isSupported)
+            .disabled(!online.contains { $0.groups.isSupported })
     }
 
     private func open(_ kind: Scenes.NewChat) {

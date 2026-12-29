@@ -1,3 +1,5 @@
+import SwiftUI
+
 struct Server: Identifiable {
     let key: String?
     let connection: Connection
@@ -6,7 +8,10 @@ struct Server: Identifiable {
     let groups: GroupStore
 
     var id: ObjectIdentifier { ObjectIdentifier(connection) }
-    var name: String { connection.session?.server.host() ?? "" }
+
+    var name: String {
+        connection.identity?.name ?? connection.identity?.server.host() ?? String(localized: "Server")
+    }
 
     init(key: String? = nil) {
         self.key = key
@@ -22,5 +27,14 @@ struct Server: Identifiable {
         self.bots = bots
         self.chats = chats
         self.groups = groups
+    }
+}
+
+extension View {
+    func server(_ server: Server) -> some View {
+        environment(server.connection)
+            .environment(server.bots)
+            .environment(server.chats)
+            .environment(server.groups)
     }
 }

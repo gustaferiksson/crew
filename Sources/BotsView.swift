@@ -7,6 +7,7 @@ private let tileAvatarSize: CGFloat = 80
 #endif
 
 struct BotsView: View {
+    @Environment(Servers.self) private var servers
     @Environment(Connection.self) private var connection
     @Environment(BotStore.self) private var store
     @Environment(GroupStore.self) private var groups
@@ -182,7 +183,7 @@ struct BotsView: View {
             openWindow(id: "main")
             #endif
             selection = route.selectionID
-            if route.kind == "payment", let requestID = route.requestID { chats.expectPayment(requestID, for: route.profile) }
+            if route.kind == "payment", let requestID = route.requestID { servers.server(of: route.selectionID).chats.expectPayment(requestID, for: route.selectionID) }
         }
         #if os(iOS)
         .onOpenURL { url in
@@ -442,7 +443,7 @@ struct BotsView: View {
                             .disabled(connection.state != .connected)
                         Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
                             Task {
-                                await push.unregister(on: connection)
+                                await push.unregister(on: servers.all[0])
                                 await connection.signOut()
                                 drafts.reset()
                                 pins.reset()

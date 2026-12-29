@@ -10,7 +10,7 @@ struct SettingsView: View {
     @Environment(PushCenter.self) private var push
 
     var body: some View {
-        let selection = Snapshot.requested == nil || Snapshot.isInteractive ? $pane : .constant([.settingsNotifications, .settingsNotificationsAsk].contains(Snapshot.requested) ? .notifications : .account)
+        let selection = Snapshot.requested == nil || Snapshot.isInteractive ? $pane : .constant([.settingsNotifications, .settingsNotificationsAsk, .settingsNotificationsServers].contains(Snapshot.requested) ? .notifications : .account)
         TabView(selection: selection) {
             Tab("Account", systemImage: "person.crop.circle", value: .account) {
                 AccountSettings()
@@ -20,7 +20,7 @@ struct SettingsView: View {
             }
             Tab("Notifications", systemImage: "bell.badge", value: .notifications) {
                 NotificationSettings()
-                    .environment([.settingsNotifications, .settingsNotificationsAsk].contains(Snapshot.requested) ? Snapshot.fixturePush : push)
+                    .environment([.settingsNotifications, .settingsNotificationsAsk, .settingsNotificationsServers].contains(Snapshot.requested) ? Snapshot.fixturePush : push)
                     .frame(width: 480)
                     .scrollDisabled(true)
                     .fixedSize(horizontal: false, vertical: true)
@@ -30,6 +30,7 @@ struct SettingsView: View {
 }
 
 private struct AccountSettings: View {
+    @Environment(Servers.self) private var servers
     @Environment(Connection.self) private var connection
     @Environment(PushCenter.self) private var push
     @Environment(ChatDrafts.self) private var drafts
@@ -86,7 +87,7 @@ private struct AccountSettings: View {
                 Button("Sign Out", role: .destructive) {
                     isSigningOut = true
                     Task {
-                        await push.unregister(on: connection)
+                        await push.unregister(on: servers.all[0])
                         await connection.signOut()
                         drafts.reset()
                         pins.reset()

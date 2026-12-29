@@ -8,9 +8,10 @@ nonisolated struct PushRoute: Equatable, Sendable {
     let requestID: String?
     let expiresAt: Date?
     let roomID: String?
+    var server: String?
 
     var selectionID: String {
-        roomID.map { "group:\($0)" } ?? profile
+        roomID.map { "group:\($0)" } ?? server.map { "\(profile)@\($0)" } ?? profile
     }
 
     init?(userInfo: [AnyHashable: Any]) {

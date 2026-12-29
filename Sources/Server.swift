@@ -6,6 +6,7 @@ struct Server: Identifiable {
     let groups: GroupStore
 
     var id: ObjectIdentifier { ObjectIdentifier(connection) }
+    var name: String { connection.session?.server.host() ?? "" }
 
     init(key: String? = nil) {
         self.key = key

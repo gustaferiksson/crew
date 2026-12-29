@@ -31,8 +31,8 @@ struct AppTasks: ViewModifier {
                 guard let route else { return }
                 guard scenes.chatWindows.contains(route.selectionID) else { return openWindow(id: "main") }
                 push.pendingRoute = nil
-                if route.kind == "payment", let requestID = route.requestID { servers.server(of: route.selectionID).chats.expectPayment(requestID, for: route.profile) }
-                openWindow(value: route.profile)
+                if route.kind == "payment", let requestID = route.requestID { servers.server(of: route.selectionID).chats.expectPayment(requestID, for: route.selectionID) }
+                openWindow(value: route.selectionID)
             }
             .task(id: owns) {
                 guard owns else { return }
